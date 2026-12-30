@@ -476,6 +476,7 @@ function App() {
             <div className="intro-actions">
               <button className="primary-button" type="button" onClick={() => void startJourney()}><span className="button-lamp" />举灯入巷 <span className="button-arrow">↗</span></button>
               <button className="quiet-button" type="button" onClick={() => setDialog('map')}>先看街区模型 <span>⌁</span></button>
+              <a className="quiet-button" href="/kaopeng.html" style={{ textDecoration: 'none' }}>番外副本 · 考棚教室 <span>✎</span></a>
             </div>
             <div className="disclaimer">故事为虚构创作；现实地理与资料来源可随时查阅。</div>
           </div>
