@@ -59,4 +59,6 @@ export type SavedState = {
   inventory?: string[];
   /** consumed one-shot hotspot ids */
   consumedHotspots?: string[];
+  /** hotspot ids the player has investigated (副本流进度) */
+  exploredHotspots?: string[];
 };

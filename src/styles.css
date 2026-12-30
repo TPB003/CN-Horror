@@ -702,3 +702,25 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   .intro-screen::before, .intro-screen::after { display: none; } /* 纸钱飘落是纯装饰 */
   .app-shell::before, .app-shell::after { opacity: .25; } /* 纹理静止保留，只降存在感 */
 }
+
+/* 副本流：字幕、规矩、推进（第一期换骨架） */
+.overlay { z-index: 60; }
+.flow-subtitle { position: absolute; z-index: 7; left: 50%; bottom: 9vh; transform: translateX(-50%);
+  max-width: min(640px, calc(100% - 48px)); padding: 10px 22px; border: 0; background: transparent;
+  color: #f0ead8; font: 500 clamp(19px, 3.4vw, 27px)/1.5 var(--serif); letter-spacing: .14em;
+  text-align: center; text-shadow: 0 2px 14px rgba(0,0,0,.95), 0 0 34px rgba(0,0,0,.8);
+  cursor: pointer; animation: flow-subtitle-in .7s ease both; }
+@keyframes flow-subtitle-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.flow-rule { position: absolute; z-index: 6; top: 86px; left: 16px; max-width: min(340px, 72vw);
+  padding: 8px 14px; border: 1px solid rgba(216,162,74,.4); border-left: 3px solid #a52a22;
+  background: rgba(10,12,11,.72); backdrop-filter: blur(4px); color: #e8dfc8;
+  font: 500 13px/1.6 var(--serif); letter-spacing: .08em; }
+.flow-rule span { display: block; color: #d8a24a; font-size: 10px; letter-spacing: .34em; margin-bottom: 2px; }
+.flow-advance { position: absolute; z-index: 6; right: 18px; bottom: 20px; display: flex; align-items: center; gap: 12px; }
+.flow-progress { color: rgba(233,229,219,.66); font-size: 11px; letter-spacing: .22em; }
+.flow-advance .primary-button:disabled { opacity: .45; cursor: default; }
+.flow-endings { position: absolute; z-index: 6; left: 50%; bottom: 8vh; transform: translateX(-50%);
+  display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; width: min(640px, calc(100% - 40px)); }
+.ending-subtitle { min-height: 3.2em; color: #f0ead8; font: 500 clamp(20px, 3.6vw, 30px)/1.7 var(--serif);
+  letter-spacing: .16em; text-align: center; text-shadow: 0 2px 16px rgba(0,0,0,.9); animation: flow-subtitle-in .8s ease both; }
+@media (prefers-reduced-motion: reduce) { .flow-subtitle, .ending-subtitle { animation: none; } }
