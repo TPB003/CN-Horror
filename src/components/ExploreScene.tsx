@@ -61,7 +61,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     const { x: sx, z: sz, y: sy } = stationPoint;
     // Camera pulls in close to the station: the scene itself is the gameplay.
-    camera.position.set(sx + 2.1, sy + 3.15, sz + 6.9);
+    camera.position.set(sx + 1.7, sy + 2.45, sz + 7.5);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -72,13 +72,25 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.26;
+    renderer.toneMappingExposure = 1.22;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight('#ccd6ca', '#232926', 2.25));
     const moon = new THREE.DirectionalLight('#bcc9c0', 2.7);
     moon.position.set(sx - 6, 10, sz + 4);
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(1024, 1024);
+    moon.shadow.camera.left = -8;
+    moon.shadow.camera.right = 8;
+    moon.shadow.camera.top = 8;
+    moon.shadow.camera.bottom = -8;
+    moon.shadow.camera.far = 30;
+    moon.shadow.bias = -0.0006;
+    moon.target.position.set(sx, sy, sz);
     scene.add(moon);
+    scene.add(moon.target);
     // Warm lantern glow at the station so hotspots read in the dark.
     const lampLight = new THREE.PointLight('#c98a3e', 20, 14, 2);
     lampLight.position.set(sx, sy + 2.2, sz);
@@ -145,13 +157,17 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     buildMarkers();
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(sx, sy + 0.95, sz);
+    controls.target.set(sx, sy + 1.1, sz);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 2.5;
     controls.maxDistance = 13;
     controls.maxPolarAngle = 1.5;
-    controls.minPolarAngle = 0.25;
+    controls.minPolarAngle = 0.32;
+    // Keep the painted backdrop behind the set: a held cinematic shot,
+    // not a free orbit around a white model.
+    controls.minAzimuthAngle = -0.62;
+    controls.maxAzimuthAngle = 0.95;
     controls.enablePan = false; // keep the player at this station; no wandering off
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
@@ -224,12 +240,32 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     let lastSolvedSize = -1;
     const buttons = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.explore-hotspot-button'));
     const projected = new THREE.Vector3();
+    let lastInteract = 0;
+    renderer.domElement.addEventListener('pointerdown', () => { lastInteract = performance.now(); });
+    renderer.domElement.addEventListener('wheel', () => { lastInteract = performance.now(); }, { passive: true });
     const render = (time: number) => {
       animation = requestAnimationFrame(render);
       if (time - lastFrame < 33) return;
       lastFrame = time;
+      if (!reduceMotion) {
+        frame += 0.016;
+        updateStation(frame);
+        // Lantern light breathes and occasionally stutters.
+        lampLight.intensity = 20 + Math.sin(frame * 7.3) * 1.6 + (Math.sin(frame * 2.1) > 0.985 ? -7 : 0);
+        // Idle camera drift: slow push-in and sway, like a video shot.
+        // Any touch takes over instantly and holds for a few seconds.
+        if (performance.now() - lastInteract > 3500) {
+          const azimuth = Math.sin(frame * 0.11) * 0.16;
+          const polar = 1.18 + Math.sin(frame * 0.07) * 0.045;
+          const radius = 7.9 + Math.sin(frame * 0.05) * 0.65;
+          camera.position.set(
+            sx + Math.sin(azimuth) * Math.sin(polar) * radius + 0.9,
+            sy + Math.cos(polar) * radius + 0.9,
+            sz + Math.cos(azimuth) * Math.sin(polar) * radius,
+          );
+        }
+      }
       controls.update();
-      if (!reduceMotion) { frame += 0.016; updateStation(frame); }
       // Rebuild markers when consumed/solved sets change (React state lives outside).
       if (live.current.consumed.size !== lastConsumedSize || live.current.solvedPuzzles.size !== lastSolvedSize) {
         lastConsumedSize = live.current.consumed.size;

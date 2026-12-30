@@ -1,23 +1,217 @@
 import * as THREE from 'three';
 
 /**
- * 十二站程序化建模场景。
- * 此前探索模式每站都是同一组灰房子剪影 + 热点球；现在每站按剧情
- * 建出自己的空间：雨夜街口的馄饨摊、旧书摊、旧课桌、祖宅红嫁衣、
- * 石街红白队、纸扎铺、客栈后廊、旧戏台、老影院、游戏铺、旅社账房、
- * 黎明石桥七灯。全部为代码生成的低模，无外部模型文件；
+ * 十二站场景：纸嫁衣式 2.5D —— 每站原有绘画场景图作远景，
+ * 前景是可探索的程序化建模道具，材质全部带程序化纹理
+ * （石墙、木纹、瓦、纸、布、石板地面），配阴影、雾、尘粒与暗角。
  * 招牌文字用 Canvas 绘制，保证可读（生成图不承担可核验文字）。
  */
 
 type Update = (t: number) => void;
 
+// ---- 程序化材质纹理 -----------------------------------------------------
+function makeTexture(size: number, draw: (ctx: CanvasRenderingContext2D, rand: () => number) => void) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  let seed = size * 131 + 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  draw(ctx, rand);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+const grain = (ctx: CanvasRenderingContext2D, rand: () => number, n: number, alpha: number, dark = true) => {
+  for (let i = 0; i < n; i += 1) {
+    const v = Math.floor(rand() * 70);
+    ctx.fillStyle = dark ? `rgba(0,0,0,${alpha * rand()})` : `rgba(255,250,235,${alpha * rand()})`;
+    ctx.fillRect(rand() * 256, rand() * 256, 1 + v / 18, 1 + v / 30);
+  }
+};
+const TEXTURES: Record<string, THREE.Texture> = {};
+function texture(kind: string): THREE.Texture {
+  if (TEXTURES[kind]) return TEXTURES[kind];
+  const tex = makeTexture(256, (ctx, rand) => {
+    ctx.fillStyle = '#cfcfcf';
+    ctx.fillRect(0, 0, 256, 256);
+    if (kind === 'stone') {
+      // Irregular ashlar blocks with mortar lines and damp stains.
+      for (let row = 0; row < 5; row += 1) {
+        let x = -rand() * 40;
+        while (x < 256) {
+          const w = 52 + rand() * 56;
+          const shade = 168 + Math.floor(rand() * 62);
+          ctx.fillStyle = `rgb(${shade},${shade},${shade - 6})`;
+          ctx.fillRect(x + 2, row * 52 + 2, w - 4, 48);
+          ctx.fillStyle = 'rgba(40,44,40,0.55)';
+          ctx.fillRect(x, row * 52 + 50, w, 3);
+          ctx.fillRect(x + w - 2, row * 52, 3, 52);
+          x += w;
+        }
+      }
+      for (let i = 0; i < 26; i += 1) {
+        ctx.fillStyle = `rgba(52,64,54,${0.05 + rand() * 0.13})`;
+        ctx.beginPath();
+        ctx.ellipse(rand() * 256, rand() * 256, 14 + rand() * 42, 8 + rand() * 26, rand(), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'plaster') {
+      ctx.fillStyle = '#d6d2c4';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 40; i += 1) {
+        ctx.fillStyle = `rgba(120,112,92,${0.05 + rand() * 0.14})`;
+        ctx.beginPath();
+        ctx.ellipse(rand() * 256, rand() * 256, 10 + rand() * 46, 6 + rand() * 30, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(70,64,52,0.5)';
+      for (let i = 0; i < 7; i += 1) {
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let x = rand() * 256; let y = rand() * 120;
+        ctx.moveTo(x, y);
+        for (let j = 0; j < 6; j += 1) { x += (rand() - 0.5) * 36; y += 18 + rand() * 22; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+    } else if (kind === 'wood') {
+      for (let plank = 0; plank < 4; plank += 1) {
+        const shade = 172 + Math.floor(rand() * 46);
+        ctx.fillStyle = `rgb(${shade},${shade - 14},${shade - 34})`;
+        ctx.fillRect(0, plank * 64, 256, 64);
+        ctx.fillStyle = 'rgba(46,32,18,0.75)';
+        ctx.fillRect(0, plank * 64 + 62, 256, 3);
+        for (let i = 0; i < 22; i += 1) {
+          ctx.strokeStyle = `rgba(92,64,36,${0.16 + rand() * 0.3})`;
+          ctx.lineWidth = 1 + rand() * 1.6;
+          ctx.beginPath();
+          const y = plank * 64 + rand() * 60;
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(80, y + (rand() - 0.5) * 9, 170, y + (rand() - 0.5) * 9, 256, y);
+          ctx.stroke();
+        }
+        const kx = rand() * 256; const ky = plank * 64 + 14 + rand() * 36;
+        ctx.strokeStyle = 'rgba(70,46,24,0.65)';
+        for (let r = 3; r < 11; r += 3) { ctx.beginPath(); ctx.ellipse(kx, ky, r * 1.5, r, 0, 0, Math.PI * 2); ctx.stroke(); }
+      }
+    } else if (kind === 'tile') {
+      ctx.fillStyle = '#9aa0a2';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 6; row += 1) {
+        for (let col = 0; col < 8; col += 1) {
+          const shade = 132 + Math.floor(rand() * 58);
+          ctx.fillStyle = `rgb(${shade},${shade + 3},${shade + 6})`;
+          ctx.beginPath();
+          ctx.arc(col * 32 + 16, row * 44 + 40, 17, Math.PI, 0);
+          ctx.fill();
+          ctx.fillRect(col * 32, row * 44 + 38, 32, 6);
+        }
+      }
+    } else if (kind === 'ground') {
+      ctx.fillStyle = '#8f948e';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 3; row += 1) {
+        for (let col = 0; col < 3; col += 1) {
+          const shade = 138 + Math.floor(rand() * 52);
+          ctx.fillStyle = `rgb(${shade},${shade + 2},${shade - 4})`;
+          ctx.fillRect(col * 86 + 3, row * 86 + 3, 80, 80);
+        }
+      }
+      ctx.strokeStyle = 'rgba(38,42,38,0.8)';
+      ctx.lineWidth = 5;
+      for (let i = 0; i <= 3; i += 1) {
+        ctx.beginPath(); ctx.moveTo(i * 86, 0); ctx.lineTo(i * 86, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * 86); ctx.lineTo(256, i * 86); ctx.stroke();
+      }
+      for (let i = 0; i < 30; i += 1) {
+        ctx.fillStyle = `rgba(50,62,50,${0.06 + rand() * 0.16})`;
+        ctx.beginPath();
+        ctx.ellipse(rand() * 256, rand() * 256, 8 + rand() * 30, 5 + rand() * 16, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'paper') {
+      ctx.fillStyle = '#e4dcc4';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 90; i += 1) {
+        ctx.strokeStyle = `rgba(160,146,112,${0.12 + rand() * 0.2})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const x = rand() * 256; const y = rand() * 256;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rand() - 0.5) * 34, y + (rand() - 0.5) * 10);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 12; i += 1) {
+        ctx.fillStyle = `rgba(150,124,78,${0.05 + rand() * 0.1})`;
+        ctx.beginPath();
+        ctx.ellipse(rand() * 256, rand() * 256, 12 + rand() * 36, 8 + rand() * 20, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'cloth') {
+      ctx.fillStyle = '#d8d8d8';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 256; i += 3) {
+        ctx.fillStyle = i % 6 === 0 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.07)';
+        ctx.fillRect(i, 0, 1, 256);
+        ctx.fillRect(0, i, 256, 1);
+      }
+      for (let i = 0; i < 18; i += 1) {
+        ctx.fillStyle = `rgba(60,48,36,${0.04 + rand() * 0.1})`;
+        ctx.beginPath();
+        ctx.ellipse(rand() * 256, rand() * 256, 10 + rand() * 34, 16 + rand() * 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'curtain') {
+      for (let x = 0; x < 256; x += 1) {
+        const v = 150 + Math.floor(Math.sin(x / 9) * 62 + Math.sin(x / 23) * 30);
+        ctx.fillStyle = `rgb(${v},${v - 8},${v - 8})`;
+        ctx.fillRect(x, 0, 1, 256);
+      }
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, 'rgba(0,0,0,0.34)');
+      grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+    }
+    grain(ctx, rand, 2600, 0.16);
+    grain(ctx, rand, 900, 0.1, false);
+  });
+  TEXTURES[kind] = tex;
+  return tex;
+}
+
+const C = {
+  stone: '#7d837c', stoneDark: '#565c56', wall: '#a8aa9c', wallGreen: '#5d7466',
+  wood: '#8a6c44', woodDark: '#5d452a', paper: '#e2dbc4', paperOld: '#d3c49e',
+  red: '#9e2822', redBright: '#bc3628', white: '#ece5d4', black: '#242625',
+  blue: '#3a5c8a', brass: '#b08a46', lampGlow: '#e8a24a', screen: '#b9c8bd',
+};
+const TEX_BY_COLOR: Record<string, string> = {
+  [C.stone]: 'stone', [C.stoneDark]: 'stone', [C.wall]: 'plaster', [C.wallGreen]: 'plaster',
+  [C.wood]: 'wood', [C.woodDark]: 'wood', [C.paper]: 'paper', [C.paperOld]: 'paper',
+  [C.red]: 'cloth', [C.redBright]: 'cloth', [C.white]: 'cloth', [C.blue]: 'cloth',
+};
+
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function mat(color: string, opts: { rough?: number; emissive?: string; ei?: number; metal?: number } = {}) {
-  const key = `${color}|${opts.rough ?? 0.92}|${opts.emissive ?? ''}|${opts.ei ?? 0}|${opts.metal ?? 0}`;
+function mat(color: string, opts: { rough?: number; emissive?: string; ei?: number; metal?: number; tex?: string; repeat?: number } = {}) {
+  const kind = opts.tex ?? TEX_BY_COLOR[color];
+  const key = `${color}|${kind ?? ''}|${opts.repeat ?? 1}|${opts.rough ?? 0.92}|${opts.emissive ?? ''}|${opts.ei ?? 0}|${opts.metal ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
+    let map: THREE.Texture | undefined;
+    if (kind) {
+      map = texture(kind).clone();
+      map.needsUpdate = true;
+      const repeat = opts.repeat ?? (kind === 'stone' ? 2.2 : kind === 'plaster' ? 1.6 : 1);
+      map.repeat.set(repeat, repeat);
+    }
     m = new THREE.MeshStandardMaterial({
       color,
+      map,
       roughness: opts.rough ?? 0.92,
       metalness: opts.metal ?? 0,
       ...(opts.emissive ? { emissive: opts.emissive, emissiveIntensity: opts.ei ?? 0.7 } : {}),
@@ -26,13 +220,6 @@ function mat(color: string, opts: { rough?: number; emissive?: string; ei?: numb
   }
   return m;
 }
-
-const C = {
-  stone: '#5d625e', stoneDark: '#3c413f', wall: '#8b8d82', wallGreen: '#4d6357',
-  wood: '#6e5638', woodDark: '#4a3823', paper: '#d9d2ba', paperOld: '#c9bb96',
-  red: '#8e211e', redBright: '#b03024', white: '#e6e1d2', black: '#1d1f1e',
-  blue: '#2e4d7d', brass: '#a87f3e', lampGlow: '#e8a24a', screen: '#b9c8bd',
-};
 
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material,
   x = 0, y = 0, z = 0, ry = 0) {
@@ -204,7 +391,7 @@ function stoneHouse(parent: THREE.Object3D, x: number, z: number, w: number, h: 
   g.position.set(x, 0, z);
   g.rotation.y = ry;
   box(g, w, h, d, mat(C.stone), 0, h / 2, 0);
-  const roof = box(g, w + 0.35, 0.16, d + 0.35, mat(C.stoneDark), 0, h + 0.1, 0);
+  const roof = box(g, w + 0.35, 0.16, d + 0.35, mat('#6a7276', { tex: 'tile', repeat: 3 }), 0, h + 0.1, 0);
   roof.rotation.z = 0.04;
   box(g, w * 0.24, h * 0.52, 0.06, mat(C.black), -w * 0.22, h * 0.27, d / 2 + 0.02);
   box(g, w * 0.26, h * 0.26, 0.06,
@@ -214,19 +401,66 @@ function stoneHouse(parent: THREE.Object3D, x: number, z: number, w: number, h: 
   parent.add(g);
   return g;
 }
-function backdrop(parent: THREE.Object3D, color = '#2c322f') {
-  // Curved old-street wall behind the set so orbiting never shows void.
-  for (let i = 0; i < 7; i += 1) {
-    const angle = Math.PI * (0.72 + i * 0.14);
-    const x = Math.cos(angle) * 8.6;
-    const z = Math.sin(angle) * 8.6 - 1.2;
-    stoneHouse(parent, x, z, 2.6, 2.6 + (i % 3) * 0.7, 2.2, -angle - Math.PI / 2, i % 2 === 0);
-  }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(7.6, 40), mat(color));
+const ARTWORK = [
+  '01-hutong-entry', '03-old-bookstall', '02-alley-sign', '04-old-house',
+  '05-red-white-procession-v2', '06-paper-shop', '07-pursuit-stone-alley-v2',
+  '08-theatre', '09-old-cinema', '10-game-arcade', '11-huai-an-inn',
+  '12-lantern-ending',
+];
+let currentStation = 0;
+function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
+  // The station's own painted artwork as the far plane (纸嫁衣式 2.5D):
+  // the modeled set stands in front of it, fog blends the seam.
+  const file = ARTWORK[Math.max(0, Math.min(ARTWORK.length - 1, currentStation))];
+  const tex = new THREE.TextureLoader().load(`/assets/scenes/${file}.webp`);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 13.5),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#c2c8c0'), fog: false }),
+  );
+  art.position.set(0, 3.1, -8.6);
+  parent.add(art);
+  // Dark gradient at the foot of the painting so the floor melts into it.
+  const gradTex = makeTexture(64, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, 'rgba(10,13,13,0)');
+    grad.addColorStop(1, 'rgba(10,13,13,0.92)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+  gradTex.wrapS = THREE.ClampToEdgeWrapping;
+  gradTex.wrapT = THREE.ClampToEdgeWrapping;
+  const shade = new THREE.Mesh(
+    new THREE.PlaneGeometry(23, 5.2),
+    new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, fog: false }),
+  );
+  shade.position.set(0, 0.7, -8.5);
+  parent.add(shade);
+  // Wet stone-slab floor.
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(8.4, 44),
+    mat('#9aa198', { tex: 'ground', repeat: 9, rough: 0.42 }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.01;
   floor.receiveShadow = true;
   parent.add(floor);
+  // Scattered wet papers and rubble so the ground is not a clean disc.
+  let seed = currentStation * 977 + 31;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 26; i += 1) {
+    const angle = rand() * Math.PI * 2;
+    const dist = 1.2 + rand() * 4.6;
+    const x = Math.cos(angle) * dist;
+    const z = Math.sin(angle) * dist * 0.8 - 0.4;
+    if (rand() > 0.45) {
+      const sheet = box(parent, 0.22, 0.012, 0.32, mat('#a99a78', { tex: 'paper' }), x, 0.03, z, rand() * 3);
+      sheet.castShadow = false;
+    } else {
+      const rock = ball(parent, 0.05 + rand() * 0.09, mat(C.stoneDark), x, 0.04, z);
+      rock.scale.y = 0.55;
+    }
+  }
 }
 
 // ---- 01 雨夜街口 -------------------------------------------------------
@@ -554,9 +788,9 @@ function station08(g: THREE.Group): Update {
   // Proscenium pillars, valance, curtains.
   cyl(g, 0.13, 0.15, 3.6, mat('#6e241e'), -2.55, 1.8, -1.15, 14);
   cyl(g, 0.13, 0.15, 3.6, mat('#6e241e'), 2.55, 1.8, -1.15, 14);
-  box(g, 5.5, 0.5, 0.24, mat('#7e1d17'), 0, 3.45, -1.15);
+  box(g, 5.5, 0.5, 0.24, mat('#8e211e', { tex: 'curtain' }), 0, 3.45, -1.15);
   sign(g, '戏台', 1.2, 0.44, 0, 3.45, -1.0, { bg: '#26211d', fg: '#e8c87a' });
-  const curtainMat = mat('#7e1d17', { rough: 0.85 });
+  const curtainMat = mat('#8e211e', { tex: 'curtain', rough: 0.85 });
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i += 1) {
       const fold = cyl(g, 0.16, 0.2, 2.9, curtainMat, side * (2.28 - i * 0.17), 1.95, -1.35 - i * 0.05, 10);
@@ -790,42 +1024,13 @@ function station11(g: THREE.Group): Update {
 
 // ---- 12 黎明双结局 -----------------------------------------------------
 function station12(g: THREE.Group): Update {
-  // Dawn sky backdrop instead of night houses.
-  const skyTex = (() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 512;
-    const ctx = canvas.getContext('2d')!;
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#2c3a44');
-    grad.addColorStop(0.55, '#7a7a6e');
-    grad.addColorStop(0.82, '#d8a868');
-    grad.addColorStop(1, '#e8c088');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 512);
-    ctx.fillStyle = '#f4e2b8';
-    ctx.beginPath(); ctx.arc(512, 430, 52, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(44,52,56,0.85)';
-    ctx.beginPath();
-    ctx.moveTo(0, 512); ctx.lineTo(0, 400); ctx.lineTo(260, 350); ctx.lineTo(520, 415);
-    ctx.lineTo(800, 345); ctx.lineTo(1024, 405); ctx.lineTo(1024, 512); ctx.closePath(); ctx.fill();
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  })();
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(19, 8.5), new THREE.MeshBasicMaterial({ map: skyTex }));
-  sky.position.set(0, 3.4, -8.2);
-  g.add(sky);
+  backdrop(g, '#3d4540');
   // River.
   const river = new THREE.Mesh(new THREE.PlaneGeometry(17, 6.5),
     mat('#2e4448', { rough: 0.18, metal: 0.3, emissive: '#7a5228', ei: 0.28 }));
   river.rotation.x = -Math.PI / 2;
   river.position.set(0, 0.02, -4.6);
   g.add(river);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(7.6, 40), mat('#333a36'));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0.01, 1.6);
-  floor.receiveShadow = true;
-  g.add(floor);
   // Stone bridge arc over the water.
   for (let i = 0; i < 9; i += 1) {
     const t = i / 8;
@@ -880,9 +1085,30 @@ export const STATION_SCENE_NAMES = [
 export function buildStationScene(
   scene: THREE.Scene, stationIndex: number, sx: number, sy: number, sz: number,
 ): Update {
+  currentStation = Math.max(0, Math.min(BUILDERS.length - 1, stationIndex));
   const group = new THREE.Group();
   group.position.set(sx, sy, sz);
   scene.add(group);
-  const builder = BUILDERS[Math.max(0, Math.min(BUILDERS.length - 1, stationIndex))];
-  return builder(group);
+  const update = BUILDERS[currentStation](group);
+  // Dust motes drifting in the lantern light — the air itself moves,
+  // like a held shot in a short drama rather than a static model.
+  const dustCount = 240;
+  const positions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i += 1) {
+    positions[i * 3] = (Math.random() - 0.5) * 9;
+    positions[i * 3 + 1] = Math.random() * 3.6 + 0.2;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 7 - 0.6;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    color: '#d8c9a4', size: 0.028, transparent: true, opacity: 0.5, depthWrite: false,
+  }));
+  group.add(dust);
+  return (t) => {
+    update(t);
+    dust.position.y = Math.sin(t * 0.24) * 0.16;
+    dust.position.x = Math.sin(t * 0.16) * 0.22;
+    dust.rotation.y = t * 0.012;
+  };
 }

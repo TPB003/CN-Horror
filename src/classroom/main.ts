@@ -803,6 +803,7 @@ let dust: THREE.Points;
 let yaw = 0.2;
 let pitch = -0.12;
 let targetYaw = yaw;
+let lastDragAt = performance.now();
 let targetPitch = pitch;
 let dragging = false;
 let lastX = 0;
@@ -816,7 +817,7 @@ host.addEventListener('pointerdown', (e) => {
 });
 host.addEventListener('pointermove', (e) => {
   if (!dragging) return;
-  targetYaw = THREE.MathUtils.clamp(targetYaw - (e.clientX - lastX) * 0.0032, -1.15, 1.25);
+  targetYaw = THREE.MathUtils.clamp(targetYaw - (e.clientX - lastX) * 0.0032, -1.15, 1.25); lastDragAt = performance.now();
   targetPitch = THREE.MathUtils.clamp(targetPitch - (e.clientY - lastY) * 0.0026, -0.62, 0.5);
   lastX = e.clientX; lastY = e.clientY;
 });
@@ -824,8 +825,8 @@ const endDrag = () => { dragging = false; };
 host.addEventListener('pointerup', endDrag);
 host.addEventListener('pointercancel', endDrag);
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft') targetYaw = Math.min(1.25, targetYaw + 0.18);
-  if (e.key === 'ArrowRight') targetYaw = Math.max(-1.15, targetYaw - 0.18);
+  if (e.key === 'ArrowLeft') targetYaw = Math.min(1.25, targetYaw + 0.18); lastDragAt = performance.now();
+  if (e.key === 'ArrowRight') targetYaw = Math.max(-1.15, targetYaw - 0.18); lastDragAt = performance.now();
   if (e.key === 'ArrowUp') targetPitch = Math.min(0.5, targetPitch + 0.12);
   if (e.key === 'ArrowDown') targetPitch = Math.max(-0.62, targetPitch - 0.12);
 });
@@ -999,7 +1000,7 @@ function updateClueCount() {
   return { found, total };
 }
 function inspect(spot: Hotspot) {
-  if (spot.look) { targetYaw = spot.look[0]; targetPitch = spot.look[1]; }
+  if (spot.look) { targetYaw = spot.look[0]; lastDragAt = performance.now(); targetPitch = spot.look[1]; }
   roomAudio.rustle();
   say(spot.speaker, spot.text);
   if (spot.clue) foundClues.add(spot.id);
@@ -1069,7 +1070,7 @@ function startRollCall() {
   phase = 'rollcall';
   rollIndex = 0;
   renderHotspots();
-  targetYaw = 0.28; targetPitch = 0.02;
+  targetYaw = 0.28; lastDragAt = performance.now(); targetPitch = 0.02;
   roomAudio.bell();
   say('点名', '上课铃在很远的地方响了一声，又像没有响。\n老师站在黑板前，背对全班，翻开了册子。\n记住黑板上的两行字。');
   setActions([{ label: '听 他 点 名', primary: true, onClick: () => showRollCallStep() }]);
@@ -1104,7 +1105,7 @@ function answerRollCall(choice: 'answer' | 'silent') {
 let endingLift = 0; // 0 = bowed, 1 = seated upright, morning restored
 function finale() {
   phase = 'ending';
-  targetYaw = 0.02; targetPitch = -0.45;
+  targetYaw = 0.02; lastDragAt = performance.now(); targetPitch = -0.45;
   say('试卷', '册子翻到了最后一页，只剩一行空栏。\n你拿起桌角的朱笔——魁星点斗，朱笔点头，定的是名次，也是名字。\n在“沈”和“归”之间，你慢慢划下一道竖线。');
   setActions([{
     label: '划 开：沈 ｜ 归家', primary: true,
@@ -1155,11 +1156,14 @@ function animate() {
   yaw += (targetYaw - yaw) * 0.06;
   pitch += (targetPitch - pitch) * 0.06;
   const sway = reduceMotion ? 0 : Math.sin(t * 0.55) * 0.006;
+  // Idle drift: when you stop dragging, the head slowly pans the room
+  // on its own, like a held video shot. Dragging takes over instantly.
+  const idleDrift = reduceMotion || now - lastDragAt < 4000 ? 0 : Math.sin(t * 0.09) * 0.13;
   camera.position.set(CAMERA_POS.x, CAMERA_POS.y + sway, CAMERA_POS.z);
   const lookTarget = new THREE.Vector3(
-    CAMERA_POS.x - Math.sin(yaw) * Math.cos(pitch) * 6,
+    CAMERA_POS.x - Math.sin(yaw + idleDrift) * Math.cos(pitch) * 6,
     CAMERA_POS.y + Math.sin(pitch) * 6,
-    CAMERA_POS.z - Math.cos(yaw) * Math.cos(pitch) * 6,
+    CAMERA_POS.z - Math.cos(yaw + idleDrift) * Math.cos(pitch) * 6,
   );
   camera.lookAt(lookTarget);
 
