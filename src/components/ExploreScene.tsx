@@ -56,12 +56,12 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     if (!host.current) return;
     const element = host.current;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#171d1f');
-    scene.fog = new THREE.FogExp2('#171d1f', 0.034);
+    scene.background = new THREE.Color('#131a1c');
+    scene.fog = new THREE.FogExp2('#131a1c', 0.042);
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     const { x: sx, z: sz, y: sy } = stationPoint;
     // Camera pulls in close to the station: the scene itself is the gameplay.
-    camera.position.set(sx + 1.7, sy + 2.45, sz + 7.5);
+    camera.position.set(sx + 1.15, sy + 1.72, sz + 6.3);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -72,13 +72,13 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
+    renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight('#ccd6ca', '#232926', 2.25));
-    const moon = new THREE.DirectionalLight('#bcc9c0', 2.7);
+    scene.add(new THREE.HemisphereLight('#8fa39b', '#14181a', 1.05));
+    const moon = new THREE.DirectionalLight('#9fb4ac', 1.5);
     moon.position.set(sx - 6, 10, sz + 4);
     moon.castShadow = true;
     moon.shadow.mapSize.set(1024, 1024);
@@ -92,14 +92,14 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     scene.add(moon);
     scene.add(moon.target);
     // Warm lantern glow at the station so hotspots read in the dark.
-    const lampLight = new THREE.PointLight('#c98a3e', 20, 14, 2);
+    const lampLight = new THREE.PointLight('#c98a3e', 26, 10.5, 2);
     lampLight.position.set(sx, sy + 2.2, sz);
     scene.add(lampLight);
 
     // Ground disc around the station.
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(14, 40),
-      new THREE.MeshStandardMaterial({ color: '#262b2b', roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: '#191e1e', roughness: 1 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(sx, sy - 0.12, sz);
@@ -134,21 +134,21 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         const color = KIND_COLORS[def.kind];
         const [ox, oy, oz] = def.offset;
         const mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.11, 16, 12),
+          new THREE.SphereGeometry(0.045, 12, 10),
           new THREE.MeshStandardMaterial({
-            color, emissive: color, emissiveIntensity: dimmed ? 0.12 : 0.75,
+            color, emissive: color, emissiveIntensity: dimmed ? 0.08 : 0.55,
             roughness: 0.3, transparent: true, opacity: dimmed ? 0.45 : 1,
           }),
         );
         mesh.position.set(sx + ox, sy + oy, sz + oz);
         mesh.userData.hotspotId = def.id;
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.2, 0.02, 8, 28),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: dimmed ? 0.25 : 0.7 }),
+          new THREE.TorusGeometry(0.09, 0.008, 8, 24),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: dimmed ? 0.15 : 0.4 }),
         );
         ring.rotation.x = Math.PI / 2;
         ring.position.copy(mesh.position);
-        ring.position.y -= 0.16;
+        ring.position.y -= 0.07;
         markerGroup.add(mesh);
         markerGroup.add(ring);
         markers.push({ mesh, ring, def });
@@ -157,13 +157,13 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     buildMarkers();
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(sx, sy + 1.1, sz);
+    controls.target.set(sx, sy + 1.25, sz);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 2.5;
     controls.maxDistance = 13;
-    controls.maxPolarAngle = 1.5;
-    controls.minPolarAngle = 0.32;
+    controls.maxPolarAngle = 1.52;
+    controls.minPolarAngle = 0.95;
     // Keep the painted backdrop behind the set: a held cinematic shot,
     // not a free orbit around a white model.
     controls.minAzimuthAngle = -0.62;
@@ -251,16 +251,16 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         frame += 0.016;
         updateStation(frame);
         // Lantern light breathes and occasionally stutters.
-        lampLight.intensity = 20 + Math.sin(frame * 7.3) * 1.6 + (Math.sin(frame * 2.1) > 0.985 ? -7 : 0);
+        lampLight.intensity = 26 + Math.sin(frame * 7.3) * 2 + (Math.sin(frame * 2.1) > 0.985 ? -7 : 0);
         // Idle camera drift: slow push-in and sway, like a video shot.
         // Any touch takes over instantly and holds for a few seconds.
         if (performance.now() - lastInteract > 3500) {
           const azimuth = Math.sin(frame * 0.11) * 0.16;
-          const polar = 1.18 + Math.sin(frame * 0.07) * 0.045;
-          const radius = 7.9 + Math.sin(frame * 0.05) * 0.65;
+          const polar = 1.42 + Math.sin(frame * 0.07) * 0.035;
+          const radius = 6.6 + Math.sin(frame * 0.05) * 0.5;
           camera.position.set(
-            sx + Math.sin(azimuth) * Math.sin(polar) * radius + 0.9,
-            sy + Math.cos(polar) * radius + 0.9,
+            sx + Math.sin(azimuth) * Math.sin(polar) * radius + 0.55,
+            sy + Math.cos(polar) * radius + 1.05,
             sz + Math.cos(azimuth) * Math.sin(polar) * radius,
           );
         }
@@ -355,7 +355,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
             onKeyDown={(event) => onHotspotKeyDown(event, index)}
           >
             <span aria-hidden="true" className="hotspot-dot" />
-            <span className="hotspot-tag">{hotspot.label}</span>
+            <span className="hotspot-label">{hotspot.label}</span>
           </button>
         );
       })}

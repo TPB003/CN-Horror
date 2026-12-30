@@ -724,3 +724,25 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .ending-subtitle { min-height: 3.2em; color: #f0ead8; font: 500 clamp(20px, 3.6vw, 30px)/1.7 var(--serif);
   letter-spacing: .16em; text-align: center; text-shadow: 0 2px 16px rgba(0,0,0,.9); animation: flow-subtitle-in .8s ease both; }
 @media (prefers-reduced-motion: reduce) { .flow-subtitle, .ending-subtitle { animation: none; } }
+
+/* UI 隐形（审美标准 7）：热点是呼吸微光点，靠近/聚焦才显字 */
+.explore-hotspot-button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent;
+  backdrop-filter: none; justify-content: center; }
+.explore-hotspot-button .hotspot-dot { width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle, #f3d9a0 0%, rgba(216,162,74,.85) 45%, rgba(216,162,74,0) 78%);
+  box-shadow: 0 0 12px 3px rgba(216,162,74,.45); animation: hotspot-breathe 2.6s ease-in-out infinite; }
+.explore-hotspot-button .hotspot-label { position: absolute; left: 50%; bottom: calc(100% - 6px);
+  transform: translateX(-50%) translateY(3px); padding: 3px 10px; white-space: nowrap;
+  border: 1px solid rgba(222,216,201,.22); background: rgba(8,11,12,.78); color: var(--bone);
+  font-size: 11px; letter-spacing: .1em; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
+.explore-hotspot-button:hover .hotspot-label,
+.explore-hotspot-button:focus-visible .hotspot-label { opacity: 1; transform: translateX(-50%) translateY(0); }
+.explore-hotspot-button:focus-visible { outline: 1px solid rgba(216,162,74,.7); outline-offset: -8px; border-radius: 50%; }
+@keyframes hotspot-breathe { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .explore-hotspot-button .hotspot-dot { animation: none; } }
+
+/* 规矩像贴在墙上的纸告示，不像系统弹窗 */
+.flow-rule { background: linear-gradient(168deg, #d8cba6, #c4b28a); color: #2e2620;
+  border: 0; border-left: 0; transform: rotate(-1.1deg);
+  box-shadow: 0 6px 18px rgba(0,0,0,.55); font-weight: 600; }
+.flow-rule span { color: #8e1f18; }

@@ -185,10 +185,10 @@ function texture(kind: string): THREE.Texture {
 }
 
 const C = {
-  stone: '#7d837c', stoneDark: '#565c56', wall: '#a8aa9c', wallGreen: '#5d7466',
-  wood: '#8a6c44', woodDark: '#5d452a', paper: '#e2dbc4', paperOld: '#d3c49e',
-  red: '#9e2822', redBright: '#bc3628', white: '#ece5d4', black: '#242625',
-  blue: '#3a5c8a', brass: '#b08a46', lampGlow: '#e8a24a', screen: '#b9c8bd',
+  stone: '#5f6a66', stoneDark: '#3d4542', wall: '#7e8478', wallGreen: '#42584c',
+  wood: '#66502f', woodDark: '#40301d', paper: '#c9c0a4', paperOld: '#a8946e',
+  red: '#7e1f1a', redBright: '#93271e', white: '#cfc7b2', black: '#171a1a',
+  blue: '#2c445e', brass: '#8a6c34', lampGlow: '#d98f3a', screen: '#93a698',
 };
 const TEX_BY_COLOR: Record<string, string> = {
   [C.stone]: 'stone', [C.stoneDark]: 'stone', [C.wall]: 'plaster', [C.wallGreen]: 'plaster',
@@ -368,8 +368,8 @@ function figure(parent: THREE.Object3D, x: number, z: number, color: string, ry 
   shoulders.scale.set(1.2, 0.55, 0.75);
   const head = new THREE.Group();
   head.position.set(0, 1.44, -0.04);
-  head.rotation.x = 0.58;
-  const skull = ball(head, 0.115, mat('#b99f88'), 0, 0.1, 0);
+  head.rotation.x = 0.74;
+  const skull = ball(head, 0.115, mat('#4a4238'), 0, 0.1, 0);
   skull.scale.set(0.9, 1.1, 0.96);
   const hair = new THREE.Mesh(
     new THREE.SphereGeometry(0.122, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat('#1c1a18'),
@@ -381,7 +381,7 @@ function figure(parent: THREE.Object3D, x: number, z: number, color: string, ry 
   for (const side of [-1, 1]) {
     const arm = cyl(g, 0.045, 0.055, 0.62, mat(color), side * 0.24, 0.98, 0, 10);
     arm.rotation.z = side * 0.08;
-    ball(g, 0.045, mat('#b99f88'), side * 0.27, 0.65, 0);
+    ball(g, 0.045, mat('#4a4238'), side * 0.27, 0.65, 0);
   }
   parent.add(g);
   return g;
@@ -416,7 +416,7 @@ function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
   tex.colorSpace = THREE.SRGBColorSpace;
   const art = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 13.5),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#c2c8c0'), fog: false }),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#9aa79c'), fog: false }),
   );
   art.position.set(0, 3.1, -8.6);
   parent.add(art);
@@ -431,20 +431,40 @@ function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
   gradTex.wrapS = THREE.ClampToEdgeWrapping;
   gradTex.wrapT = THREE.ClampToEdgeWrapping;
   const shade = new THREE.Mesh(
-    new THREE.PlaneGeometry(23, 5.2),
+    new THREE.PlaneGeometry(23, 7.5),
     new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, fog: false }),
   );
-  shade.position.set(0, 0.7, -8.5);
+  shade.position.set(0, 1.4, -8.5);
   parent.add(shade);
   // Wet stone-slab floor.
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(8.4, 44),
-    mat('#9aa198', { tex: 'ground', repeat: 9, rough: 0.42 }),
+    mat('#565e58', { tex: 'ground', repeat: 4.5, rough: 0.34 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.01;
   floor.receiveShadow = true;
   parent.add(floor);
+  // Foreground occlusion: dark doorframe posts + eave silhouette at the
+  // camera side, so the shot reads as looking through a doorway, not at a model.
+  const fg = mat('#101313', { rough: 1 });
+  box(parent, 0.55, 5.2, 0.55, fg, -3.9, 2.2, 3.6);
+  box(parent, 0.55, 5.2, 0.55, fg, 4.15, 2.2, 3.9);
+  const eave = box(parent, 9.5, 0.5, 1.1, fg, 0, 4.35, 3.7);
+  eave.rotation.x = 0.18;
+  // Damp stain decals breaking the floor repeat.
+  let stainSeed = currentStation * 613 + 7;
+  const srand = () => { stainSeed = (stainSeed * 16807) % 2147483647; return stainSeed / 2147483647; };
+  for (let i = 0; i < 14; i += 1) {
+    const stain = new THREE.Mesh(
+      new THREE.CircleGeometry(0.5 + srand() * 1.3, 20),
+      new THREE.MeshBasicMaterial({ color: '#0d1111', transparent: true, opacity: 0.32 + srand() * 0.3, depthWrite: false }),
+    );
+    stain.rotation.x = -Math.PI / 2;
+    stain.position.set((srand() - 0.5) * 9, 0.025, (srand() - 0.5) * 7 - 0.6);
+    stain.scale.y = 0.55 + srand() * 0.5;
+    parent.add(stain);
+  }
   // Scattered wet papers and rubble so the ground is not a clean disc.
   let seed = currentStation * 977 + 31;
   const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
