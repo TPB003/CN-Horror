@@ -99,3 +99,8 @@ export const ENDING_FLOW: Record<string, { lines: string[]; label: string }> = {
     lines: ['你接过黄灯。', '母亲的影子，散在晨雾里。', '从今夜起，巷口的灯归你点。', '有人叫你名字时，记得不要应。'],
   },
 };
+
+/** 每站入场视频（AI 生成，贴合进副本作入场镜头）；没有的站走字幕+3D 场景。 */
+export const STATION_VIDEO: Record<string, string> = {
+  'station-01': '/assets/video/station-01.mp4',
+};

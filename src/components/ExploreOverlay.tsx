@@ -3,7 +3,7 @@ import ExploreScene from './ExploreScene';
 import InventoryPanel from './InventoryPanel';
 import { DialPanel, DivinationPanel, LampsPanel} from './Puzzles';
 import { hotspotsFor, itemDef, type HotspotDef} from '../data/exploration';
-import type { StationFlow} from '../data/stationFlow';
+import { STATION_VIDEO, type StationFlow} from '../data/stationFlow';
 
 interface ExploreOverlayProps {
 stationId: string;
@@ -237,6 +237,10 @@ onOpenCodex={props.onOpenCodex}
 
 {message && <div className="toast-message explore-toast" role="status">{message}</div>}
 
+{props.flow && phase === 'intro' && STATION_VIDEO[stationId] && (
+<video className="flow-video" src={STATION_VIDEO[stationId]} autoPlay muted playsInline
+onEnded={() => setPhase('explore')} aria-hidden="true" />
+)}
 {props.flow && phase !== 'explore' && (
 <button type="button" className="flow-subtitle" aria-live="polite"
 onClick={() => setSubtitleIndex((i) => i + 1)}>
