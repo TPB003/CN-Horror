@@ -103,4 +103,9 @@ export const ENDING_FLOW: Record<string, { lines: string[]; label: string }> = {
 /** 每站入场视频（AI 生成，贴合进副本作入场镜头）；没有的站走字幕+3D 场景。 */
 export const STATION_VIDEO: Record<string, string> = {
   'station-01': '/assets/video/station-01.mp4',
+  'station-03': '/assets/video/station-03.mp4',
+  'station-05': '/assets/video/station-05.mp4',
+  'station-06': '/assets/video/station-06.mp4',
+  'station-07': '/assets/video/station-07.mp4',
+  'station-09': '/assets/video/station-09.mp4',
 };

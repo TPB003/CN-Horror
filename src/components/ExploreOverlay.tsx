@@ -238,7 +238,7 @@ onOpenCodex={props.onOpenCodex}
 {message && <div className="toast-message explore-toast" role="status">{message}</div>}
 
 {props.flow && phase === 'intro' && STATION_VIDEO[stationId] && (
-<video className="flow-video" src={STATION_VIDEO[stationId]} autoPlay muted playsInline
+<video className="flow-video" src={STATION_VIDEO[stationId]} autoPlay playsInline
 onEnded={() => setPhase('explore')} aria-hidden="true" />
 )}
 {props.flow && phase !== 'explore' && (
