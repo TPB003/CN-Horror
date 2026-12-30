@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ROUTE, streetLevel } from '../three/route';
+import { buildStationScene } from '../three/stationScenes';
 import type { HotspotDef, HotspotKind } from '../data/exploration';
 
 const KIND_COLORS: Record<HotspotKind, number> = {
@@ -55,12 +56,12 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     if (!host.current) return;
     const element = host.current;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#101516');
-    scene.fog = new THREE.FogExp2('#101516', 0.055);
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    scene.background = new THREE.Color('#171d1f');
+    scene.fog = new THREE.FogExp2('#171d1f', 0.034);
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     const { x: sx, z: sz, y: sy } = stationPoint;
     // Camera pulls in close to the station: the scene itself is the gameplay.
-    camera.position.set(sx + 4.2, sy + 3.4, sz + 5.2);
+    camera.position.set(sx + 2.1, sy + 3.15, sz + 6.9);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -71,15 +72,15 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.26;
     element.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight('#bbc5c0', '#141718', 1.5));
-    const moon = new THREE.DirectionalLight('#acb9b7', 1.9);
+    scene.add(new THREE.HemisphereLight('#ccd6ca', '#232926', 2.25));
+    const moon = new THREE.DirectionalLight('#bcc9c0', 2.7);
     moon.position.set(sx - 6, 10, sz + 4);
     scene.add(moon);
     // Warm lantern glow at the station so hotspots read in the dark.
-    const lampLight = new THREE.PointLight('#c98a3e', 14, 12, 2);
+    const lampLight = new THREE.PointLight('#c98a3e', 20, 14, 2);
     lampLight.position.set(sx, sy + 2.2, sz);
     scene.add(lampLight);
 
@@ -93,54 +94,10 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // A few dim house silhouettes for old-street depth (kept simple; the
-    // hotspots are the focus, not architecture).
-    const houseMat = new THREE.MeshStandardMaterial({ color: '#3a3f3d', roughness: 0.95 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#22282a', roughness: 0.9 });
-    const rng = (seed: number) => {
-      let s = seed;
-      return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    };
-    const rand = rng(stationIndex * 977 + 13);
-    for (let i = 0; i < 7; i += 1) {
-      const angle = (i / 7) * Math.PI * 2 + rand() * 0.5;
-      const dist = 7.5 + rand() * 4;
-      const hx = sx + Math.cos(angle) * dist;
-      const hz = sz + Math.sin(angle) * dist;
-      const w = 2.2 + rand() * 1.4;
-      const h = 2 + rand() * 1.6;
-      const d = 2.4 + rand() * 1.2;
-      const house = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), houseMat);
-      house.position.set(hx, sy + h / 2 - 0.1, hz);
-      house.rotation.y = angle + Math.PI / 2;
-      scene.add(house);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.24, d + 0.3), roofMat);
-      roof.position.set(hx, sy + h + 0.02, hz);
-      roof.rotation.y = house.rotation.y;
-      scene.add(roof);
-      // A couple of lit windows for night-street life.
-      if (rand() > 0.55) {
-        const win = new THREE.Mesh(
-          new THREE.BoxGeometry(0.4, 0.5, 0.06),
-          new THREE.MeshStandardMaterial({ color: '#bd8a4c', emissive: '#a86227', emissiveIntensity: 0.55, roughness: 0.4 }),
-        );
-        win.position.set(hx, sy + h * 0.55, hz);
-        win.rotation.y = house.rotation.y;
-        win.translateZ(d / 2 + 0.04);
-        scene.add(win);
-      }
-    }
-
-    // Station lantern post — the visual anchor of "this is where you are".
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 8), new THREE.MeshStandardMaterial({ color: '#2c2620', roughness: 0.9 }));
-    post.position.set(sx - 1.1, sy + 1.2, sz - 0.8);
-    scene.add(post);
-    const lampBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.44, 0.34),
-      new THREE.MeshStandardMaterial({ color: '#8e211e', emissive: '#c25a2a', emissiveIntensity: 0.85, roughness: 0.5 }),
-    );
-    lampBox.position.set(sx - 1.1, sy + 2.55, sz - 0.8);
-    scene.add(lampBox);
+    // Modeled set for this station (see src/three/stationScenes.ts):
+    // each of the twelve stations has its own built space instead of
+    // the old shared grey-house silhouettes.
+    const updateStation = buildStationScene(scene, stationIndex, sx, sy, sz);
 
     // Hotspot markers.
     type Marker = { mesh: THREE.Mesh; ring: THREE.Mesh; def: HotspotDef };
@@ -188,11 +145,11 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     buildMarkers();
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(sx, sy + 0.7, sz);
+    controls.target.set(sx, sy + 0.95, sz);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 2.5;
-    controls.maxDistance = 12;
+    controls.maxDistance = 13;
     controls.maxPolarAngle = 1.5;
     controls.minPolarAngle = 0.25;
     controls.enablePan = false; // keep the player at this station; no wandering off
@@ -272,7 +229,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
       if (time - lastFrame < 33) return;
       lastFrame = time;
       controls.update();
-      if (!reduceMotion) frame += 0.016;
+      if (!reduceMotion) { frame += 0.016; updateStation(frame); }
       // Rebuild markers when consumed/solved sets change (React state lives outside).
       if (live.current.consumed.size !== lastConsumedSize || live.current.solvedPuzzles.size !== lastSolvedSize) {
         lastConsumedSize = live.current.consumed.size;
