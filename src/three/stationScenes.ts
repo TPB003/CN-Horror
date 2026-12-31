@@ -340,8 +340,14 @@ function lantern(parent: THREE.Object3D, x: number, y: number, z: number,
   const g = new THREE.Group();
   g.position.set(x, y, z);
   cyl(g, 0.012, 0.012, 0.34, mat(C.black), 0, 0.3, 0, 6);
-  const body = ball(g, 0.21, mat(color, glow ? { emissive: color, ei: 0.55, rough: 0.7 } : { rough: 0.85 }), 0, 0, 0);
-  body.scale.set(1, 0.82, 1);
+  const lampPts = [[0.02,-0.19],[0.13,-0.16],[0.20,-0.06],[0.215,0.02],[0.18,0.12],[0.09,0.18]].map(([a,b]) => new THREE.Vector2(a,b));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(lampPts, 20),
+    mat(color, glow ? { emissive: color, ei: 0.55, rough: 0.7 } : { rough: 0.85 }));
+  body.castShadow = true; g.add(body);
+  for (let i = 0; i < 8; i += 1) { // 灯笼骨架肋
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.004, 5, 24, Math.PI), mat(C.woodDark));
+    rib.rotation.y = (i / 8) * Math.PI; rib.rotation.z = Math.PI / 2; rib.scale.y = 0.88; g.add(rib);
+  }
   cyl(g, 0.09, 0.09, 0.05, mat(C.woodDark), 0, 0.18, 0, 10);
   cyl(g, 0.07, 0.05, 0.16, mat(color), 0, -0.26, 0, 8);
   g.scale.setScalar(scale);
@@ -396,8 +402,10 @@ function figure(parent: THREE.Object3D, x: number, z: number, color: string, ry 
   g.position.set(x, 0, z);
   g.rotation.y = ry;
   g.scale.setScalar(scale);
-  const robe = cyl(g, 0.17, 0.3, 1.28, mat(color), 0, 0.64, 0, 14);
-  robe.scale.z = 0.72;
+  // 车削长袍轮廓（学 Sac 的方法：模型靠轮廓不靠盒子堆）
+  const robePts = [[0.31,0],[0.30,0.25],[0.24,0.7],[0.20,1.05],[0.23,1.28],[0.16,1.38]].map(([a,b]) => new THREE.Vector2(a,b));
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(robePts, 18), mat(color));
+  robe.scale.z = 0.72; robe.castShadow = true; g.add(robe);
   const shoulders = ball(g, 0.2, mat(color), 0, 1.3, 0);
   shoulders.scale.set(1.2, 0.55, 0.75);
   const head = new THREE.Group();
