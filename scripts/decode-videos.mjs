@@ -5,7 +5,7 @@ const dir = 'public/assets/video/encoded';
 mkdirSync('public/assets/video', { recursive: true });
 const groups = new Map();
 for (const name of readdirSync(dir).sort()) {
-  const match = name.match(/^(station-\d+)\.b64\./);
+  const match = name.match(/^(station-\d+(?:-portrait)?)\.b64\./);
   if (!match) continue;
   groups.set(match[1], [...(groups.get(match[1]) ?? []), name]);
 }
