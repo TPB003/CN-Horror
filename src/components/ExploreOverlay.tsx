@@ -46,6 +46,7 @@ const [message, setMessage] = useState('');
 const [subtitleIndex, setSubtitleIndex] = useState(0);
 const [phase, setPhase] = useState<'intro' | 'explore' | 'taboo' | 'outro'>('intro');
 const [tabooResult, setTabooResult] = useState('');
+const [qte, setQte] = useState(0);
 const panelRef = useRef<HTMLDivElement>(null);
 const closeRef = useRef(props.onClose);
 const advancedRef = useRef(false);
@@ -278,10 +279,10 @@ onClick={() => setPhase('taboo')}>
 <div className="taboo-event" role="dialog" aria-label="犯忌抉择">
 <p className="taboo-silence">（全静。有什么，在等你犯规矩。）</p>
 <p className="taboo-rule">{props.flow.rule}</p>
-{tabooResult ? <p className="taboo-result">{tabooResult}</p> : (
+{tabooResult ? <><p className="taboo-result">{tabooResult}</p>{qte > 0 && <button type="button" className="qte-lamp" aria-label="捻灯芯" onClick={() => { const n = qte - 1; setQte(n); if (n === 0) { setTabooResult('灯火稳住了。它停在三步外，慢慢退回黑暗。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1500); } }}>🪔 {qte}</button>}</> : (
 <div className="taboo-choices">
 <button type="button" className="primary-button" onClick={() => { setTabooResult('你守住了规矩。黑暗退了一步。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1400); }}>守规矩</button>
-<button type="button" className="primary-button taboo-break" onClick={() => { setTabooResult('你犯了忌。灯火猛地一缩——差一点，它就过来了。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1800); }}>犯一次试试</button>
+<button type="button" className="primary-button taboo-break" onClick={() => { setTabooResult('它过来了——快捻灯芯！连点灯火！'); setQte(3); setTimeout(() => { setQte((q) => { if (q > 0) { setTabooResult('灯灭了。你被推回巷口，重新查。'); setTimeout(() => { setTabooResult(''); setPhase('explore'); }, 1600); } return 0; }); }, 2600); }}>犯一次试试</button>
 </div>)}
 </div>
 )}

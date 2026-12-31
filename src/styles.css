@@ -771,3 +771,7 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .taboo-result { color:#c98a3e; letter-spacing:.15em; }
 .taboo-choices { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
 .taboo-break { background:#7e1f1a !important; }
+
+.qte-lamp { font-size:44px; background:rgba(201,138,62,.18); border:2px solid #c98a3e; border-radius:50%;
+  width:110px; height:110px; color:#e8b25e; cursor:pointer; animation:qte-pulse .45s infinite alternate; }
+@keyframes qte-pulse { from { transform:scale(1); } to { transform:scale(1.12); } }
