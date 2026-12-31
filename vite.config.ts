@@ -11,6 +11,10 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     rollupOptions: {
+      input: {
+        main: 'index.html',
+        kaopeng: 'kaopeng.html',
+      },
       output: {
         manualChunks(id) {
           if (id.includes('/node_modules/three/')) return 'three-vendor';

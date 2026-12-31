@@ -3,6 +3,7 @@ import ExploreScene from './ExploreScene';
 import InventoryPanel from './InventoryPanel';
 import { DialPanel, DivinationPanel, LampsPanel} from './Puzzles';
 import { hotspotsFor, itemDef, type HotspotDef} from '../data/exploration';
+import { STATION_VIDEO, type StationFlow} from '../data/stationFlow';
 
 interface ExploreOverlayProps {
 stationId: string;
@@ -20,6 +21,14 @@ onPuzzleSolved: (puzzleId: string, text: string) => void;
 onDivined: () => void;
 onOpenCodex: () => void;
 onClose: () => void;
+/** 副本流：入场字幕/规矩/过场与推进（第一期换骨架后为默认形态） */
+flow?: StationFlow;
+exploredHotspots?: Set<string>;
+onExploredHotspot?: (hotspotId: string) => void;
+onAdvance?: () => void;
+isFinale?: boolean;
+endings?: Array<{ id: string; label: string }>;
+onChooseEnding?: (endingId: string) => void;
 }
 
 const PUZZLE_TITLES: Record<string, string> = {
@@ -34,8 +43,12 @@ const [activeHotspot, setActiveHotspot] = useState<HotspotDef | null>(null);
 const [activePuzzle, setActivePuzzle] = useState<string | null>(null);
 const [showInventory, setShowInventory] = useState(false);
 const [message, setMessage] = useState('');
+const [subtitleIndex, setSubtitleIndex] = useState(0);
+const [phase, setPhase] = useState<'intro' | 'explore' | 'outro'>('intro');
 const panelRef = useRef<HTMLDivElement>(null);
 const closeRef = useRef(props.onClose);
+const advancedRef = useRef(false);
+const outroStationRef = useRef<string | null>(null);
 closeRef.current = props.onClose;
 
 const hotspots = useMemo(() => hotspotsFor(stationId), [stationId]);
@@ -45,7 +58,25 @@ setActiveHotspot(null);
 setActivePuzzle(null);
 setShowInventory(false);
 setMessage('');
+setSubtitleIndex(0);
+advancedRef.current = false;
+setPhase(props.flow ? 'intro' : 'explore');
+// eslint-disable-next-line react-hooks/exhaustive-deps
 }, [stationId]);
+
+// Cinematic subtitles advance on their own; tapping skips ahead.
+useEffect(() => {
+if (phase === 'explore' || !props.flow) return;
+const lines = phase === 'intro' ? props.flow.intro : [props.flow.outro];
+if (subtitleIndex >= lines.length) {
+if (phase === 'intro') setPhase('explore');
+else if (!advancedRef.current && outroStationRef.current === stationId) { advancedRef.current = true; props.onAdvance?.(); }
+return;
+}
+const timer = window.setTimeout(() => setSubtitleIndex((i) => i + 1), 2600);
+return () => window.clearTimeout(timer);
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [phase, subtitleIndex, stationId]);
 
 useEffect(() => {
 const onKey = (event: KeyboardEvent) => {
@@ -70,6 +101,7 @@ return def?.usableOn?.includes(activeHotspot.id) || activeHotspot.acceptsItem ==
 }, [activeHotspot, inventory]);
 
 const handleHotspot = (hotspot: HotspotDef) => {
+props.onExploredHotspot?.(hotspot.id);
 if (hotspot.kind === 'pickup' &&!consumedHotspots.has(hotspot.id) && hotspot.itemId) {
 props.onPickup(hotspot.itemId, hotspot.id);
 const def = itemDef(hotspot.itemId);
@@ -108,7 +140,7 @@ return (
 <div className="explore-overlay" role="dialog" aria-modal="true" aria-label={`${title}：现场探索`}>
 <div className="explore-topbar">
 <div className="explore-title">
-<span className="panel-kicker">现场探索</span>
+<span className="panel-kicker">第 {String(stationIndex + 1).padStart(2, '0')} 站</span>
 <h2>{title}</h2>
 </div>
 <div className="explore-actions">
@@ -121,7 +153,7 @@ aria-expanded={showInventory}
 >
 <span aria-hidden="true">🎒</span> 行囊 <b>{inventory.length}</b>
 </button>
-<button type="button" className="close-button" onClick={props.onClose} aria-label="离开现场，返回叙事">×</button>
+<button type="button" className="close-button" onClick={props.onClose} aria-label="打开街区路线">⌖</button>
 </div>
 </div>
 
@@ -204,6 +236,43 @@ onOpenCodex={props.onOpenCodex}
 </div>
 
 {message && <div className="toast-message explore-toast" role="status">{message}</div>}
+
+{props.flow && phase === 'intro' && STATION_VIDEO[stationId] && (
+<video className="flow-video" src={STATION_VIDEO[stationId]} autoPlay playsInline
+onEnded={() => setPhase('explore')} aria-hidden="true" />
+)}
+{props.flow && phase !== 'explore' && (
+<button type="button" className="flow-subtitle" aria-live="polite"
+onClick={() => setSubtitleIndex((i) => i + 1)}>
+{(phase === 'intro' ? props.flow.intro : [props.flow.outro])[subtitleIndex] ?? ''}
+</button>
+)}
+{props.flow && phase === 'explore' && (
+<div className="flow-rule" role="note"><span>规矩</span>{props.flow.rule}</div>
+)}
+{props.flow && phase === 'explore' && (() => {
+const exploredCount = hotspots.filter((h) => props.exploredHotspots?.has(h.id)).length;
+const ready = exploredCount >= props.flow.requiredExplore;
+if (props.isFinale && ready) {
+return (
+<div className="flow-endings" role="group" aria-label="选择这盏灯的去向">
+{props.endings?.map((ending) => (
+<button key={ending.id} type="button" className="primary-button"
+onClick={() => props.onChooseEnding?.(ending.id)}>{ending.label}</button>
+))}
+</div>
+);
+}
+return (
+<div className="flow-advance">
+<span className="flow-progress">已查 {Math.min(exploredCount, props.flow.requiredExplore)}/{props.flow.requiredExplore}</span>
+<button type="button" className="primary-button" disabled={!ready}
+onClick={() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }}>
+{ready ? '继续前行 →' : '再看看这里'}
+</button>
+</div>
+);
+})()}
 </div>
 );
 }
