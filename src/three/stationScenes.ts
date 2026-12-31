@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * 十二站场景：纸嫁衣式 2.5D —— 每站原有绘画场景图作远景，
@@ -819,6 +820,18 @@ function station06(g: THREE.Group): Update {
   box(house, 0.3, 0.3, 0.05, mat('#c98a3e', { emissive: '#a86227', ei: 0.7 }), -0.38, 0.58, 0.52);
   box(house, 0.3, 0.3, 0.05, mat('#c98a3e', { emissive: '#a86227', ei: 0.7 }), 0.38, 0.58, 0.52);
   g.add(house);
+  // Meshy 生成的真纸扎人模型（CC BY 4.0，学 Sac 资产拼装法）
+  new GLTFLoader().load('/assets/models/paper-effigy.glb', (gltf) => {
+    const model = gltf.scene;
+    const bbox = new THREE.Box3().setFromObject(model);
+    const size = bbox.getSize(new THREE.Vector3());
+    const scale = 1.62 / (size.y || 1);
+    model.scale.setScalar(scale);
+    model.position.set(1.75, -bbox.min.y * scale, 0.5);
+    model.rotation.y = -0.35;
+    model.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(model);
+  }, undefined, () => { /* 加载失败保留程序化纸人 */ });
   // Paper figures waiting for names.
   for (const [x, z, color] of [[1.75, 0.5, '#e8dfc8'], [2.25, -0.35, '#d8cdb2'], [1.3, -1.7, '#e8dfc8']] as const) {
     figure(g, x, z, color, -0.5, 0.94);
