@@ -433,8 +433,17 @@ function stoneHouse(parent: THREE.Object3D, x: number, z: number, w: number, h: 
   g.position.set(x, 0, z);
   g.rotation.y = ry;
   box(g, w, h, d, mat(C.stone), 0, h / 2, 0);
-  const roof = box(g, w + 0.35, 0.16, d + 0.35, mat('#6a7276', { tex: 'tile', repeat: 3 }), 0, h + 0.1, 0);
-  roof.rotation.z = 0.04;
+  // 坡屋顶轮廓挤出：屋脊+飞檐，不再是平板
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-(d / 2 + 0.42), 0); roofShape.lineTo(0, 0.62); roofShape.lineTo(d / 2 + 0.42, 0);
+  roofShape.lineTo(d / 2 + 0.30, -0.10); roofShape.lineTo(0, 0.44); roofShape.lineTo(-(d / 2 + 0.30), -0.10); roofShape.closePath();
+  const roof = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roofShape, { depth: w + 0.4, bevelEnabled: false }),
+    mat('#6a7276', { tex: 'tile', repeat: 3 }),
+  );
+  roof.rotation.y = Math.PI / 2;
+  roof.position.set((w + 0.4) / 2, h + 0.02, 0);
+  roof.castShadow = true; g.add(roof);
   box(g, w * 0.24, h * 0.52, 0.06, mat(C.black), -w * 0.22, h * 0.27, d / 2 + 0.02);
   box(g, w * 0.26, h * 0.26, 0.06,
     lit ? mat('#c98a3e', { emissive: '#a86227', ei: 0.8 }) : mat(C.black),
