@@ -1234,6 +1234,19 @@ export function buildStationScene(
   }
   const ashGeo = new THREE.BufferGeometry();
   ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
+  // 纸钱飘落（Gemini 建议：动态纸钱打破塑料感）
+  const moneyGeo = new THREE.BufferGeometry();
+  const moneyPos = new Float32Array(60 * 3);
+  for (let i = 0; i < 60; i += 1) {
+    moneyPos[i * 3] = sx + (Math.sin(i * 17.3) * 4.5);
+    moneyPos[i * 3 + 1] = sy + 0.5 + ((i * 37) % 40) / 10;
+    moneyPos[i * 3 + 2] = sz - 2 + Math.cos(i * 11.1) * 4;
+  }
+  moneyGeo.setAttribute('position', new THREE.BufferAttribute(moneyPos, 3));
+  const paperMoney = new THREE.Points(moneyGeo, new THREE.PointsMaterial({
+    color: '#c9a84c', size: 0.09, transparent: true, opacity: 0.75, depthWrite: false,
+  }));
+  scene.add(paperMoney);
   const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({
     color: '#9aa39c', size: 0.045, transparent: true, opacity: 0.55, depthWrite: false,
   }));
