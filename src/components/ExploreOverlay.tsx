@@ -254,7 +254,8 @@ onClick={() => setSubtitleIndex((i) => i + 1)}>
 )}
 {props.flow && phase === 'explore' && (() => {
 const exploredCount = hotspots.filter((h) => props.exploredHotspots?.has(h.id)).length;
-const ready = exploredCount >= props.flow.requiredExplore;
+const pickupLeft = hotspots.some((h) => h.kind === 'pickup' && !consumedHotspots.has(h.id));
+const ready = exploredCount >= props.flow.requiredExplore && !pickupLeft;
 if (props.isFinale && ready) {
 return (
 <div className="flow-endings" role="group" aria-label="选择这盏灯的去向">
@@ -270,7 +271,7 @@ return (
 <span className="flow-progress">已查 {Math.min(exploredCount, props.flow.requiredExplore)}/{props.flow.requiredExplore}</span>
 <button type="button" className="primary-button" disabled={!ready}
 onClick={() => setPhase('taboo')}>
-{ready ? '继续前行 →' : exploredCount === props.flow.requiredExplore - 1 ? '还差一处…' : '再看看这里'}
+{ready ? '继续前行 →' : pickupLeft && exploredCount >= props.flow.requiredExplore ? '有东西没拿…' : exploredCount === props.flow.requiredExplore - 1 ? '还差一处…' : '再看看这里'}
 </button>
 </div>
 );
