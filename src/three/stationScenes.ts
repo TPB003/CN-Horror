@@ -196,6 +196,29 @@ const TEX_BY_COLOR: Record<string, string> = {
   [C.red]: 'cloth', [C.redBright]: 'cloth', [C.white]: 'cloth', [C.blue]: 'cloth',
 };
 
+// Gemini 建模建议落地：粗糙度扰动贴图，潮处发亮、干处发乌，不再是塑料纯色。
+let roughTex: THREE.Texture | undefined;
+function roughnessTexture() {
+  if (roughTex) return roughTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#b4b4b4'; ctx.fillRect(0, 0, 256, 256);
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 90; i += 1) {
+    const r = 12 + rand() * 60;
+    const g = ctx.createRadialGradient(rand() * 256, rand() * 256, 0, rand() * 256, rand() * 256, r);
+    const dark = rand() > 0.5;
+    g.addColorStop(0, dark ? 'rgba(40,40,40,0.55)' : 'rgba(235,235,235,0.5)');
+    g.addColorStop(1, 'rgba(180,180,180,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  }
+  roughTex = new THREE.CanvasTexture(canvas);
+  roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+  return roughTex;
+}
+
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, opts: { rough?: number; emissive?: string; ei?: number; metal?: number; tex?: string; repeat?: number } = {}) {
   const kind = opts.tex ?? TEX_BY_COLOR[color];
@@ -213,6 +236,7 @@ function mat(color: string, opts: { rough?: number; emissive?: string; ei?: numb
       color,
       map,
       roughness: opts.rough ?? 0.92,
+      roughnessMap: roughnessTexture(),
       metalness: opts.metal ?? 0,
       ...(opts.emissive ? { emissive: opts.emissive, emissiveIntensity: opts.ei ?? 0.7 } : {}),
     });
@@ -223,7 +247,17 @@ function mat(color: string, opts: { rough?: number; emissive?: string; ei?: numb
 
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material,
   x = 0, y = 0, z = 0, ry = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const geo = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const j = 0.006;
+    pos.setXYZ(i,
+      pos.getX(i) + Math.sin(i * 12.9898) * j,
+      pos.getY(i) + Math.sin(i * 78.233) * j,
+      pos.getZ(i) + Math.sin(i * 37.719) * j);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
   mesh.position.set(x, y, z);
   mesh.rotation.y = ry;
   mesh.castShadow = true;
@@ -1125,8 +1159,46 @@ export function buildStationScene(
     color: '#d8c9a4', size: 0.028, transparent: true, opacity: 0.5, depthWrite: false,
   }));
   group.add(dust);
+  // 低空地表雾：脚踝高度半透明雾面，阴气下沉（Gemini 建议）。
+  const fogCanvas = document.createElement('canvas');
+  fogCanvas.width = fogCanvas.height = 256;
+  const fctx = fogCanvas.getContext('2d')!;
+  for (let i = 0; i < 46; i += 1) {
+    const x = Math.random() * 256; const y = Math.random() * 256; const r = 30 + Math.random() * 80;
+    const g = fctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(190,200,196,0.16)');
+    g.addColorStop(1, 'rgba(190,200,196,0)');
+    fctx.fillStyle = g; fctx.fillRect(0, 0, 256, 256);
+  }
+  const fogTex = new THREE.CanvasTexture(fogCanvas);
+  fogTex.wrapS = fogTex.wrapT = THREE.RepeatWrapping;
+  fogTex.repeat.set(3, 3);
+  const groundFog = new THREE.Mesh(
+    new THREE.PlaneGeometry(13, 10),
+    new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: 0.85, depthWrite: false }),
+  );
+  groundFog.rotation.x = -Math.PI / 2;
+  groundFog.position.set(0, 0.22, -0.8);
+  group.add(groundFog);
+  // 悬浮死灰：比尘粒大、灰、慢坠（Gemini 建议）。
+  const ashCount = 90;
+  const ashPos = new Float32Array(ashCount * 3);
+  for (let i = 0; i < ashCount; i += 1) {
+    ashPos[i * 3] = (Math.random() - 0.5) * 8;
+    ashPos[i * 3 + 1] = Math.random() * 3.4 + 0.3;
+    ashPos[i * 3 + 2] = (Math.random() - 0.5) * 6 - 0.6;
+  }
+  const ashGeo = new THREE.BufferGeometry();
+  ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
+  const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({
+    color: '#9aa39c', size: 0.045, transparent: true, opacity: 0.55, depthWrite: false,
+  }));
+  group.add(ash);
   return (t) => {
     update(t);
+    fogTex.offset.set(t * 0.008, t * 0.005);
+    ash.position.y = -((t * 0.05) % 0.9);
+    ash.rotation.y = -t * 0.01;
     dust.position.y = Math.sin(t * 0.24) * 0.16;
     dust.position.x = Math.sin(t * 0.16) * 0.22;
     dust.rotation.y = t * 0.012;
