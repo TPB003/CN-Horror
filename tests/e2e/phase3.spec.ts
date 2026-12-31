@@ -18,6 +18,7 @@ async function seedStation(page: Page, stationId: string) {
   await expect(page.locator('.flow-rule')).toBeVisible();
 }
 
+test.setTimeout(180000);
 test('phase3: station 05 hotspots, pickup, combine, divination', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

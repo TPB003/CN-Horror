@@ -748,6 +748,6 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .flow-rule span { color: #8e1f18; }
 
 /* 入场视频层：AI 生成镜头贴合进副本，字幕叠在视频上 */
-.flow-video { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%;
+.flow-video { position: absolute; inset: 0; z-index: 5; pointer-events: none; width: 100%; height: 100%;
   object-fit: cover; background: #000; animation: flow-video-in 1.2s ease both; }
 @keyframes flow-video-in { from { opacity: 0; } to { opacity: 1; } }
