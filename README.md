@@ -1,83 +1,153 @@
-# 《归灯》：连云老街异闻
+<div align="center">
+
+# 《归灯》· 连云老街异闻
+
+**夜里有人叫你名字，不要应。**
+
+一款中式民俗恐怖场景游戏 —— 画面与声音讲故事，没有文字页。
 
 [![CI](https://github.com/TPB003/CN-Horror/actions/workflows/ci.yml/badge.svg)](https://github.com/TPB003/CN-Horror/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-7e1f1a.svg)](LICENSE)
+[![React](https://img.shields.io/badge/React-19-2c445e.svg)](https://react.dev)
+[![Three.js](https://img.shields.io/badge/Three.js-0.180-131a1c.svg)](https://threejs.org)
+[![Cloudflare Pages](https://img.shields.io/badge/Cloudflare-Pages-c97b2d.svg)](https://pages.cloudflare.com)
 
-《归灯》是一款 React + TypeScript + Vite 互动恐怖故事应用。玩家在一夜之间沿着连云港老街的十二个剧情站点查明一桩“错名与归魂”的旧案。每个站点占据一个完整画面；章节通过按钮、键盘或街区路线模型切换，不靠页面滚轮浏览。
+[**▶ 在线体验**](https://cn-horror.pages.dev/) · [番外副本「考棚教室」](https://cn-horror.pages.dev/kaopeng.html) · [整体规划](docs/整体规划-场景游戏版.md) · [参与贡献](CONTRIBUTING.md)
 
-故事、声音、线索和三维路线共同构成体验。沈归收到母亲沈映禾留下的信后回到老街，追查2006年暴雨夜的错名旧案：红衣新娘顾秋禾与港口捞起的无名尸体陆守成随两支队伍在石巷相遇，雨水冲淡客簿上的姓名；八岁的沈归落水，沈映禾救他上岸后被潮水带走。她以自己的姓名登记，并写下“带沈归归家”的去向，梁叔却把水痕里残存的“沈｜归家”误抄成“沈归”。笔仙、僵尸、红白队影和黑白无常将这场家庭悲剧转成逐站调查与恐怖体验。结尾沈归可以写回三人的姓名与去向、点灯送母亲离开，也可以在母亲离开后接过黄灯守巷。真实街区资料只用于地理与文化背景；人物、客簿和灵异因果均为虚构。
+建议戴耳机 · 手机与桌面均可 · 一夜走完
 
-## 体验功能
+<img src="public/assets/scenes/01-hutong-entry.webp" alt="雨夜老街：灯笼光池与远处低头的人影" width="880">
 
-- 十二个全屏站点，含剧情推进、场景探索、线索手记、章节路线、史料来源卡和双结局。
-- Three.js 交互式街区模型支持拖动旋转、滚轮缩放与十二个可点热点；另有路线清单和 WebGL 不可用时的文字入口。
-- 街区沙盘当前由 Three.js 程序化生成：坡地、沿路转向的石屋、分段石阶、临港水面和十二个故事节点。它用于表达连云老街的山海石街气质与剧情路线，不是实测地图或数字孪生。
-- InkJS 保存分支剧情；`story/main.ink` 是网站与小说共用的剧情源。
-- 原创 Web Audio 程序声景在玩家点击“举灯入巷”后才启动，提供环境底噪、动作提示、静音和音量控制；关键听声信息也有文字提示。
-- 本地保存章节、选择、谜题和线索。支持键盘章节导航、地图/手记快捷键、移动屏幕和减少动态效果偏好。
-- 故事资料卡区分典籍、地方实践、作品分析和本作转译，并为每站登记来源与适用边界。
-- 十二站探索场景全部程序化建模（`src/three/stationScenes.ts`）：雨夜街口馄饨摊、旧书摊、旧课桌、祖宅红嫁衣与生肖转盘、石街红白队、纸扎铺纸屋、客栈后廊、旧戏台、老影院放映机、游戏铺街机、旅社账房钥匙墙、黎明石桥七灯；每站独立空间、招牌文字为 Canvas 绘制，带灯笼摇曳、雨幕、放映闪烁等动画，热点与背包玩法不变。
-- 番外副本「考棚教室」（`/kaopeng.html`，首页 intro 进入）：第一人称程序化建模的破败教室，全班低头站立等点名；玩法是分辨点名册上的错名、决定答不答“到”，与主线客簿错名母题相连。素材分层见 `docs/research/考棚教室副本-民俗与地方志素材.md`（海州石室书院考棚、科举唱名入场、魁星朱笔；查无出处者入否决清单）。
-- 体验地址cn-horror.pages.dev
+</div>
 
-## 本地开发与构建
+---
 
-需要 Node.js 22 和 npm。首次运行及启动开发服务器：
+## 这是什么
 
-```powershell
+沈归收到母亲沈映禾留下的信，回到连云港老街，追查 2006 年暴雨夜一桩「错名与归魂」的旧案：红衣新娘顾秋禾与港口捞起的无名尸体陆守成随两支队伍在石巷相遇，雨水冲淡客簿上的姓名；八岁的沈归落水，沈映禾救他上岸后被潮水带走。她以自己的姓名登记，写下「带沈归归家」的去向，梁叔却把水痕里残存的「沈｜归家」误抄成「沈归」。
+
+从此，这条街上的人叫他，叫的都不是他。
+
+玩家在一夜之间走完十二个副本：每站先立一条规矩，再看它被破掉。结尾在石桥上亲手做选择——点灯送母亲回家，或接过黄灯，守这条巷子。
+
+> 真实街区资料只作地理与文化背景；人物、客簿与灵异因果均为虚构。
+
+## 怎么玩
+
+每一站是一个完整副本，固定五拍：
+
+**入场镜头 → 立规矩 → 自由探索 → 犯忌事件 → 补救与过场**
+
+- 入场是全屏视频镜头（AI 生成、带恐怖音效），短剧式字幕叠在画面上，一句不超过 20 字；
+- 规矩像墙上告示一样常驻画面——「不在座位上的人，不要替他答到」；
+- 探索在 2.5D 场景里点热点、捡道具、开背包，查够线索才能继续前行；
+- 犯忌的瞬间先全静半秒，再出事；
+- 没有文字页，没有选项菜单。结局是亲手做的动作，不是点的按钮。
+
+## 十二站 · 一夜
+
+| 站 | 副本 | 规矩 |
+| --- | --- | --- |
+| 01 | 雨夜街口 | 夜里有人叫你名字，不要应 |
+| 02 | 旧书摊 | 扉页上的名字，不要念出声 |
+| 03 | 旧课桌 | 别人写了一半的字，不要替他写完 |
+| 04 | 祖宅 | 嫁衣不能碰，供品不能动 |
+| 05 | 石街红白 | 红白队相遇，让路，莫回头 |
+| 06 | 纸扎铺 | 纸人没点眼睛，不能给它起名字 |
+| 07 | 客栈后廊 | 门槛不能踩，夜里过廊不要数门 |
+| 08 | 旧戏台 | 台上喊错名字，台下不要答应 |
+| 09 | 老影院 | 胶片里的人看你时，不要暂停 |
+| 10 | 游戏铺 | 第三次存档，不要读 |
+| 11 | 旅社账房 | 核对名字时，一个字都不能念错 |
+| 12 | 黎明石桥 | 灯只能点一盏。点错的人，回不了家 |
+
+另有番外副本 **「考棚教室」**（`/kaopeng.html`）：第一人称坐在破败教室里，全班低头站立等点名。点到错名时，不要答到。素材根源是海州石室书院的考棚与科举唱名入场，见 [民俗与地方志素材](docs/research/考棚教室副本-民俗与地方志素材.md)。
+
+<div align="center">
+<img src="public/assets/scenes/05-red-white-procession-v2.webp" alt="石街红白：红衣送亲与白衣送葬静止对峙" width="430">
+<img src="public/assets/scenes/09-old-cinema.webp" alt="老影院：银幕合影中间的人太高" width="430">
+</div>
+
+## 中式恐怖的五条铁律
+
+1. **先立规矩，再破规矩** —— 恐怖来自秩序被轻轻弄错一处，不是怪物扑脸。
+2. **日常异化，不造怪物** —— 馄饨摊、课桌、账簿、街机，都是你见过的东西，只是人不对了。
+3. **红白撞色** —— 青灰夜色七成、惨白纸色两成、大红只占一处焦点。
+4. **声音先行，留白收尾** —— 最吓人的是声音停住的那半秒；从不把鬼讲明白。
+5. **因果闭环** —— 每个错名都有来历，每条规矩都有代价，悲剧在最后收口。
+
+民俗素材严格分层：**典籍记载 / 地方实践 / 作品分析 / 创作转译**。查无出处的说法进否决清单，不进剧情——例如天启《淮安府志》「吴承恩云台山采风」经核对是误引，本作不用。真实风水、玄学规则只进谜题、只作用于虚构人物，永不作用于玩家。
+
+## 技术构成
+
+| 层 | 实现 |
+| --- | --- |
+| 应用 | React 19 + TypeScript + Vite，多页入口（主线 + 番外） |
+| 场景 | Three.js 程序化建模十二站 + 绘画远景 2.5D，电影镜头漂移、光池与暗部、胶片颗粒 |
+| 入场视频 | AI 生成 8 秒镜头带恐怖音效，以 base64 分片存仓库，构建时解码（`scripts/decode-videos.mjs`） |
+| 剧情源 | Ink（`story/main.ink`），网站与小说共用同一事实来源 |
+| 声音 | 原创 Web Audio 程序声景：雨、风、唢呐、拉魂腔、算盘、木鱼，全部实时合成，无采样 |
+| 存档 | 本地保存进度、线索与探索记录 |
+| 部署 | Cloudflare Pages，PR 自动出预览 |
+
+无障碍：键盘可达、焦点可见、`prefers-reduced-motion` 降级、声音由玩家操作后才启动且有持续可见的静音/音量控制、关键听声线索有文字替代。
+
+## 本地开发
+
+需要 Node.js 22 与 npm：
+
+```bash
 npm ci
 npm run dev
 ```
 
-执行质量检查和生产构建：
+质量检查与生产构建：
 
-```powershell
+```bash
 npm run lint
 npm run typecheck
 npm test
-npm run story:validate
-npm run story:export
+npm run story:validate   # 剧情与来源校验
+npm run story:export     # 导出小说版（与故事源同步）
 npm run test:e2e
-npm run build
+npm run build            # 产物写入 dist/，勿手改
 npm run preview
 ```
-
-Vite 会把可部署文件写入 `dist/`。剧情有更新时，先运行 `npm run story:validate` 与 `npm run story:export`，再检查小说是否同步，并运行构建。
 
 ## 目录结构
 
 | 目录 / 文件 | 内容 |
 | --- | --- |
-| `src/` | React 应用、故事运行时、音频、Three.js 场景和可复用 UI 组件 |
-| `story/` | Ink 原始故事、来源登记、构建/验证/小说导出脚本 |
-| `novel/` | 从 Ink 主线和结局生成的小说版 |
-| `public/story/` | 供浏览器读取的 Ink 编译文件与章节资料 |
-| `public/assets/` | 应用实际使用的场景图和线索物件 WebP |
-| `design/references-v2/` | 十二张单独生成的横向页面参考图；不是连成长图 |
-| `design/material-breakdown.md` | 逐站视觉结构及代码组件/独立素材拆解 |
-| `design/component-reference-breakdown.md` | 十二个交互组件参考图与代码实现边界 |
-| `design/components/` | 十二张单独的交互组件参考图 |
-| `design/generated-source/` | 应用视觉素材的生成母版 |
-| `design/scene-asset-prompts.md` | 第 05、07 站新场景素材、复现提示词与生成边界 |
-| `docs/research/` | 老街地理与恐怖母题考据 |
+| `src/` | React 应用、副本流程（`data/stationFlow.ts`）、探索数据、音频、Three.js 场景 |
+| `src/classroom/` | 番外副本「考棚教室」第一人称场景与点名玩法 |
+| `src/three/` | 十二站程序化建模与材质纹理 |
+| `story/` | Ink 故事源、来源登记、校验与小说导出脚本 |
+| `novel/` | 从 Ink 导出的小说版 |
+| `public/assets/` | 场景绘画、线索物件、入场视频分片 |
+| `docs/整体规划-场景游戏版.md` | 场景游戏整体规划与分期 |
+| `docs/research/` | 民俗、地方志与历史素材考据（含否决清单） |
 | `docs/player-experience-audit.md` | 玩家体验与无障碍发版验收表 |
-| `docs/architecture.md` | 故事编译、React/Three.js/InkJS 模块边界与部署数据流 |
-| `docs/deployment.md` | Cloudflare Pages 构建与发布配置 |
-| `AGENTS.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | 项目规则、贡献流程、行为准则与安全报告 |
-| `dist/` | Vite 构建输出；不要直接手工编辑 |
+| `docs/architecture.md` / `docs/deployment.md` | 模块边界与 Cloudflare Pages 部署 |
+| `AGENTS.md` / `CONTRIBUTING.md` | 协作规则与贡献流程 |
 
 ## 参与贡献
 
-问题和改动请使用 Issue 与 Pull Request。开始之前先看：
+改动走分支与 Pull Request，不直接推主分支。开始之前先看：
 
-- [贡献指南](CONTRIBUTING.md)：本地环境、分支命名、Conventional Commits、代码风格和合并门槛
+- [贡献指南](CONTRIBUTING.md) —— 环境、分支命名、Conventional Commits、合并门槛
 - [行为准则](CODE_OF_CONDUCT.md)
-- [安全政策](SECURITY.md)：漏洞请私下报告
+- [安全政策](SECURITY.md) —— 漏洞请私下报告
 
-## Cloudflare Pages
-
-将仓库连接至 Cloudflare Pages，设置 Node.js 22、构建命令 `npm run build`、输出目录 `dist`。连接后，生产分支部署正式站点，Pull Request 获得预览部署。具体步骤、版本和验证流程见 [`docs/deployment.md`](docs/deployment.md)。项目无需数据库、账号、服务端密钥或 Pages Functions。
+**每次更新请同步优化本 README**：功能、站点、截图与链接有变化时，在同一个 PR 里更新对应段落，让仓库首页永远等于游戏现状。
 
 ## 史实与创作边界
 
-连云老街的石屋、石街、坡地与民国中西合璧街屋来自官方地点资料；页面中的路线模型是叙事模型，不是实测地图。故事以《聊斋志异·尸变》《西游记》第三回、当代请仙游戏研究及黑白无常的地域性研究说明创作来源，但不会把现代笔仙、红白双煞或影视僵尸规则伪装成古代统一民俗。所有图像是生成式概念素材，不作为现实街景、人物、器物或仪式的证据。
+连云老街的石屋、石街、坡地与民国中西合璧街屋来自官方地点资料；场景模型是叙事模型，不是实测地图。故事以《聊斋志异·尸变》《西游记》第三回、当代请仙游戏研究及黑白无常的地域性研究说明创作来源，但不会把现代笔仙、红白双煞或影视僵尸规则伪装成古代统一民俗。所有图像与视频均为生成式概念素材，不作为现实街景、人物、器物或仪式的证据。
+
+<div align="center">
+
+**点灯，或者留灯。**
+
+[在线体验](https://cn-horror.pages.dev/) · MIT License
+
+</div>
