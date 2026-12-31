@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ROUTE, streetLevel } from '../three/route';
 import { buildStationScene } from '../three/stationScenes';
 import type { HotspotDef, HotspotKind } from '../data/exploration';
@@ -61,7 +60,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     const { x: sx, z: sz, y: sy } = stationPoint;
     // Camera pulls in close to the station: the scene itself is the gameplay.
-    camera.position.set(sx + 1.15, sy + 1.72, sz + 6.3);
+    camera.position.set(sx, sy + 1.62, sz + 5.6);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -93,7 +92,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     scene.add(moon.target);
     // Warm lantern glow at the station so hotspots read in the dark.
     const lampLight = new THREE.PointLight('#c98a3e', 26, 10.5, 2);
-    lampLight.position.set(sx, sy + 2.2, sz);
+    lampLight.position.set(sx + 0.35, sy + 1.35, sz + 5.2);
     scene.add(lampLight);
 
     // Ground disc around the station.
@@ -156,22 +155,53 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     };
     buildMarkers();
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(sx, sy + 1.25, sz);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 2.5;
-    controls.maxDistance = 13;
-    controls.maxPolarAngle = 1.52;
-    controls.minPolarAngle = 0.95;
-    // Keep the painted backdrop behind the set: a held cinematic shot,
-    // not a free orbit around a white model.
-    controls.minAzimuthAngle = -0.62;
-    controls.maxAzimuthAngle = 0.95;
-    controls.enablePan = false; // keep the player at this station; no wandering off
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-
+    // 第一人称行走：拖动转头，WASD/方向键/虚拟摇杆移动，提灯跟随。
+    const player = { x: sx, z: sz + 5.6, yaw: 0, pitch: -0.06, bob: 0 };
+    let lanternOil = 100; // 灯油：随时间烧，查热点添油；油低光缩、心跳压迫（多模型共识）
+    const keys = new Set<string>();
+    const onKeyDown = (e: KeyboardEvent) => { keys.add(e.key.toLowerCase()); };
+    const onKeyUp = (e: KeyboardEvent) => { keys.delete(e.key.toLowerCase()); };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    let lookDrag: { id: number; x: number; y: number } | null = null;
+    let joyDrag: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+    const joyEl = element.querySelector<HTMLElement>('.fp-joystick');
+    const joyKnob = element.querySelector<HTMLElement>('.fp-joystick-knob');
+    const onLookDown = (e: PointerEvent) => {
+      const rect = element.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      if (e.pointerType === 'touch' && relX < rect.width * 0.42 && e.clientY - rect.top > rect.height * 0.45) {
+        joyDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+      } else {
+        lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      }
+    };
+    const onLookMove = (e: PointerEvent) => {
+      if (lookDrag && e.pointerId === lookDrag.id) {
+        player.yaw -= (e.clientX - lookDrag.x) * 0.0042;
+        player.pitch = Math.max(-0.65, Math.min(0.55, player.pitch - (e.clientY - lookDrag.y) * 0.0035));
+        lookDrag.x = e.clientX; lookDrag.y = e.clientY;
+        lastInteract = performance.now();
+      } else if (joyDrag && e.pointerId === joyDrag.id) {
+        joyDrag.dx = Math.max(-1, Math.min(1, (e.clientX - joyDrag.x) / 46));
+        joyDrag.dy = Math.max(-1, Math.min(1, (e.clientY - joyDrag.y) / 46));
+        if (joyKnob) joyKnob.style.transform = `translate(${joyDrag.dx * 26}px, ${joyDrag.dy * 26}px)`;
+        lastInteract = performance.now();
+      }
+    };
+    const onLookUp = (e: PointerEvent) => {
+      if (lookDrag && e.pointerId === lookDrag.id) lookDrag = null;
+      if (joyDrag && e.pointerId === joyDrag.id) {
+        joyDrag = null;
+        if (joyKnob) joyKnob.style.transform = '';
+      }
+    };
+    renderer.domElement.addEventListener('pointerdown', onLookDown);
+    window.addEventListener('pointermove', onLookMove);
+    window.addEventListener('pointerup', onLookUp);
+    void joyEl;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let hovered: Marker | null = null;
@@ -211,7 +241,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         renderer.domElement.removeEventListener('pointerup', onUp);
         if (Math.hypot(up.clientX - startX, up.clientY - startY) > 9) return;
         const marker = pick(up.clientX, up.clientY);
-        if (marker) callback.current(marker.def);
+        if (marker) { lanternOil = Math.min(100, lanternOil + 28); element.classList.add('juice-flash'); setTimeout(() => element.classList.remove('juice-flash'), 260); callback.current(marker.def); }
       };
       renderer.domElement.addEventListener('pointerup', onUp);
     };
@@ -240,7 +270,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     let lastSolvedSize = -1;
     const buttons = () => Array.from(element.querySelectorAll<HTMLButtonElement>('.explore-hotspot-button'));
     const projected = new THREE.Vector3();
-    let lastInteract = 0;
+    let lastInteract = 0; void lastInteract;
     renderer.domElement.addEventListener('pointerdown', () => { lastInteract = performance.now(); });
     renderer.domElement.addEventListener('wheel', () => { lastInteract = performance.now(); }, { passive: true });
     const render = (time: number) => {
@@ -251,21 +281,42 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         frame += 0.016;
         updateStation(frame);
         // Lantern light breathes and occasionally stutters.
-        lampLight.intensity = 26 + Math.sin(frame * 7.3) * 2 + (Math.sin(frame * 2.1) > 0.985 ? -7 : 0);
-        // Idle camera drift: slow push-in and sway, like a video shot.
-        // Any touch takes over instantly and holds for a few seconds.
-        if (performance.now() - lastInteract > 3500) {
-          const azimuth = Math.sin(frame * 0.11) * 0.16;
-          const polar = 1.42 + Math.sin(frame * 0.07) * 0.035;
-          const radius = 6.6 + Math.sin(frame * 0.05) * 0.5;
-          camera.position.set(
-            sx + Math.sin(azimuth) * Math.sin(polar) * radius + 0.55,
-            sy + Math.cos(polar) * radius + 1.05,
-            sz + Math.cos(azimuth) * Math.sin(polar) * radius,
-          );
+        lanternOil = Math.max(6, lanternOil - 0.022);
+        const oilScale = 0.25 + (lanternOil / 100) * 0.75;
+        lampLight.intensity = (26 * oilScale) + Math.sin(frame * 7.3) * 2 + (Math.sin(frame * (lanternOil < 30 ? 13 : 2.1)) > 0.985 ? -7 : 0);
+        lampLight.distance = 4 + oilScale * 7;
+        const fill = element.querySelector<HTMLElement>('.lantern-fill');
+        if (fill) fill.style.height = `${lanternOil}%`;
+        // 行走：速度 1.9 m/s，活动范围巷内 x±3.4 / z -3.2..+6.2（相对站心）
+        let mx = 0; let mz = 0;
+        if (keys.has('w') || keys.has('arrowup')) mz -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) mz += 1;
+        if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+        if (keys.has('d') || keys.has('arrowright')) mx += 1;
+        if (joyDrag) { mx += joyDrag.dx; mz += joyDrag.dy; }
+        const mag = Math.hypot(mx, mz);
+        if (mag > 0.08) {
+          const sp = 1.9 * 0.033 / Math.max(1, mag);
+          const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
+          player.x += (mx * cos - mz * sin) * sp;
+          player.z += (-mx * sin - mz * cos) * sp;
+          player.x = Math.max(sx - 3.4, Math.min(sx + 3.4, player.x));
+          player.z = Math.max(sz - 3.4, Math.min(sz + 6.4, player.z));
+          player.bob += 0.24;
+          lastInteract = performance.now();
         }
+        const bobY = Math.sin(player.bob) * 0.035;
+        camera.position.set(player.x, sy + 1.62 + bobY, player.z);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+        // 提灯在手边晃
+        lampLight.position.set(
+          player.x + Math.cos(player.yaw) * 0.38,
+          sy + 1.32 + Math.sin(player.bob * 0.5) * 0.03,
+          player.z - Math.sin(player.yaw) * 0.38,
+        );
       }
-      controls.update();
       // Rebuild markers when consumed/solved sets change (React state lives outside).
       if (live.current.consumed.size !== lastConsumedSize || live.current.solvedPuzzles.size !== lastSolvedSize) {
         lastConsumedSize = live.current.consumed.size;
@@ -320,7 +371,10 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
       resize.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      controls.dispose();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('pointermove', onLookMove);
+      window.removeEventListener('pointerup', onLookUp);
       renderer.dispose();
       // Force-release the WebGL context: dispose() alone leaves the context
       // alive until GC, and repeated open/close hits the browser's context limit.
@@ -359,7 +413,9 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
           </button>
         );
       })}
-      <span className="explore-hint" aria-hidden="true">拖动环视 · 点击发光处调查</span>
+      <span className="explore-hint" aria-hidden="true">左手摇杆走 · 右手拖动看 · 走近发光处点它</span>
+      <div className="fp-joystick" aria-hidden="true"><div className="fp-joystick-knob" /></div>
+      <div className="lantern-hud" aria-hidden="true">灯油<div className="lantern-bar"><div className="lantern-fill" style={{ height: '100%' }} /></div></div>
     </div>
   );
 }
