@@ -196,6 +196,29 @@ const TEX_BY_COLOR: Record<string, string> = {
   [C.red]: 'cloth', [C.redBright]: 'cloth', [C.white]: 'cloth', [C.blue]: 'cloth',
 };
 
+// Gemini 建模建议落地：粗糙度扰动贴图，潮处发亮、干处发乌，不再是塑料纯色。
+let roughTex: THREE.Texture | undefined;
+function roughnessTexture() {
+  if (roughTex) return roughTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#b4b4b4'; ctx.fillRect(0, 0, 256, 256);
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 90; i += 1) {
+    const r = 12 + rand() * 60;
+    const g = ctx.createRadialGradient(rand() * 256, rand() * 256, 0, rand() * 256, rand() * 256, r);
+    const dark = rand() > 0.5;
+    g.addColorStop(0, dark ? 'rgba(40,40,40,0.55)' : 'rgba(235,235,235,0.5)');
+    g.addColorStop(1, 'rgba(180,180,180,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  }
+  roughTex = new THREE.CanvasTexture(canvas);
+  roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+  return roughTex;
+}
+
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, opts: { rough?: number; emissive?: string; ei?: number; metal?: number; tex?: string; repeat?: number } = {}) {
   const kind = opts.tex ?? TEX_BY_COLOR[color];
@@ -213,6 +236,7 @@ function mat(color: string, opts: { rough?: number; emissive?: string; ei?: numb
       color,
       map,
       roughness: opts.rough ?? 0.92,
+      roughnessMap: roughnessTexture(),
       metalness: opts.metal ?? 0,
       ...(opts.emissive ? { emissive: opts.emissive, emissiveIntensity: opts.ei ?? 0.7 } : {}),
     });
@@ -223,7 +247,17 @@ function mat(color: string, opts: { rough?: number; emissive?: string; ei?: numb
 
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material,
   x = 0, y = 0, z = 0, ry = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const geo = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const j = 0.006;
+    pos.setXYZ(i,
+      pos.getX(i) + Math.sin(i * 12.9898) * j,
+      pos.getY(i) + Math.sin(i * 78.233) * j,
+      pos.getZ(i) + Math.sin(i * 37.719) * j);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
   mesh.position.set(x, y, z);
   mesh.rotation.y = ry;
   mesh.castShadow = true;
@@ -401,41 +435,68 @@ function stoneHouse(parent: THREE.Object3D, x: number, z: number, w: number, h: 
   parent.add(g);
   return g;
 }
-const ARTWORK = [
-  '01-hutong-entry', '03-old-bookstall', '02-alley-sign', '04-old-house',
-  '05-red-white-procession-v2', '06-paper-shop', '07-pursuit-stone-alley-v2',
-  '08-theatre', '09-old-cinema', '10-game-arcade', '11-huai-an-inn',
-  '12-lantern-ending',
-];
 let currentStation = 0;
 function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
-  // The station's own painted artwork as the far plane (纸嫁衣式 2.5D):
-  // the modeled set stands in front of it, fog blends the seam.
-  const file = ARTWORK[Math.max(0, Math.min(ARTWORK.length - 1, currentStation))];
-  const tex = new THREE.TextureLoader().load(`/assets/scenes/${file}.webp`);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const art = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 13.5),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#9aa79c'), fog: false }),
-  );
-  art.position.set(0, 3.1, -8.6);
-  parent.add(art);
-  // Dark gradient at the foot of the painting so the floor melts into it.
-  const gradTex = makeTexture(64, (ctx) => {
+  // 纯 3D 环境（不要 2.5D 绘画远景）：夜空穹顶、月亮、两侧石屋纵深、
+  // 远处牌楼与山影，全部程序化建模，雾负责纵深衰减。
+  const skyTex = makeTexture(64, (ctx) => {
     const grad = ctx.createLinearGradient(0, 0, 0, 64);
-    grad.addColorStop(0, 'rgba(10,13,13,0)');
-    grad.addColorStop(1, 'rgba(10,13,13,0.92)');
+    grad.addColorStop(0, '#0a1218');
+    grad.addColorStop(0.55, '#16222a');
+    grad.addColorStop(1, '#24333a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
   });
-  gradTex.wrapS = THREE.ClampToEdgeWrapping;
-  gradTex.wrapT = THREE.ClampToEdgeWrapping;
-  const shade = new THREE.Mesh(
-    new THREE.PlaneGeometry(23, 7.5),
-    new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, fog: false }),
+  skyTex.wrapS = THREE.ClampToEdgeWrapping;
+  skyTex.wrapT = THREE.ClampToEdgeWrapping;
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 24, 14),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }),
   );
-  shade.position.set(0, 1.4, -8.5);
-  parent.add(shade);
+  sky.position.y = 2;
+  parent.add(sky);
+  // 月亮 + 光晕
+  const moon = ball(parent, 0.85, new THREE.MeshBasicMaterial({ color: '#e8e4d2', fog: false }), 7.5, 9.5, -20);
+  moon.castShadow = false;
+  const halo = ball(parent, 1.7, new THREE.MeshBasicMaterial({
+    color: '#cfd4c2', transparent: true, opacity: 0.14, fog: false, depthWrite: false,
+  }), 7.5, 9.5, -20.4);
+  halo.castShadow = false;
+  // 远山剪影
+  for (const [x, z, r, h] of [[-11, -19, 7, 5.5], [2, -21, 9, 6.5], [12, -18, 6, 4.5]] as const) {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mat('#1c272c', { rough: 1 }));
+    m.position.set(x, h / 2 - 0.4, z);
+    parent.add(m);
+  }
+  // 两侧石屋纵深：越远越小、灯越少，巷子向黑暗收口
+  const rows: Array<[number, number, number, number, number]> = [
+    // x, z, w, h, ry
+    [-5.6, -2.5, 3.4, 3.6, 0.32], [5.8, -2.8, 3.6, 3.9, -0.3],
+    [-5.2, -6.0, 3.2, 3.3, 0.22], [5.4, -6.4, 3.3, 3.5, -0.2],
+    [-4.6, -9.5, 3.0, 3.1, 0.14], [4.8, -10.0, 3.1, 3.2, -0.12],
+    [-4.0, -13.0, 2.8, 2.9, 0.08], [4.2, -13.6, 2.9, 3.0, -0.06],
+  ];
+  rows.forEach(([x, z, w, h, ry], i) => {
+    stoneHouse(parent, x, z, w, h, 2.6, ry, i % 3 !== 2);
+  });
+  // 巷尾牌楼剪影
+  const gate = mat('#232d30', { rough: 1 });
+  box(parent, 0.4, 4.6, 0.4, gate, -2.2, 2.3, -15.5);
+  box(parent, 0.4, 4.6, 0.4, gate, 2.2, 2.3, -15.5);
+  const lintel = box(parent, 5.6, 0.5, 0.5, gate, 0, 4.7, -15.5);
+  lintel.rotation.z = 0.015;
+  box(parent, 4.4, 0.4, 0.45, gate, 0, 3.9, -15.5);
+  // 沿巷灯笼串（红白交替只留一盏红焦点，其余惨白）
+  for (let i = 0; i < 5; i += 1) {
+    const z = -3.5 - i * 2.6;
+    const x = i % 2 === 0 ? -3.4 : 3.4;
+    const isRed = i === 1;
+    const lamp = ball(parent, 0.17, mat(isRed ? C.redBright : C.white, {
+      emissive: isRed ? '#7e1f1a' : '#8a7a52', ei: 0.85,
+    }), x, 2.6 - i * 0.12, z);
+    lamp.scale.y = 1.25;
+    cyl(parent, 0.012, 0.012, 0.7, mat(C.black), x, 3.15 - i * 0.12, z, 6);
+  }
   // Wet stone-slab floor.
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(8.4, 44),
@@ -1125,8 +1186,46 @@ export function buildStationScene(
     color: '#d8c9a4', size: 0.028, transparent: true, opacity: 0.5, depthWrite: false,
   }));
   group.add(dust);
+  // 低空地表雾：脚踝高度半透明雾面，阴气下沉（Gemini 建议）。
+  const fogCanvas = document.createElement('canvas');
+  fogCanvas.width = fogCanvas.height = 256;
+  const fctx = fogCanvas.getContext('2d')!;
+  for (let i = 0; i < 46; i += 1) {
+    const x = Math.random() * 256; const y = Math.random() * 256; const r = 30 + Math.random() * 80;
+    const g = fctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(190,200,196,0.16)');
+    g.addColorStop(1, 'rgba(190,200,196,0)');
+    fctx.fillStyle = g; fctx.fillRect(0, 0, 256, 256);
+  }
+  const fogTex = new THREE.CanvasTexture(fogCanvas);
+  fogTex.wrapS = fogTex.wrapT = THREE.RepeatWrapping;
+  fogTex.repeat.set(3, 3);
+  const groundFog = new THREE.Mesh(
+    new THREE.PlaneGeometry(13, 10),
+    new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: 0.5, depthWrite: false }),
+  );
+  groundFog.rotation.x = -Math.PI / 2;
+  groundFog.position.set(0, 0.22, -0.8);
+  group.add(groundFog);
+  // 悬浮死灰：比尘粒大、灰、慢坠（Gemini 建议）。
+  const ashCount = 90;
+  const ashPos = new Float32Array(ashCount * 3);
+  for (let i = 0; i < ashCount; i += 1) {
+    ashPos[i * 3] = (Math.random() - 0.5) * 8;
+    ashPos[i * 3 + 1] = Math.random() * 3.4 + 0.3;
+    ashPos[i * 3 + 2] = (Math.random() - 0.5) * 6 - 0.6;
+  }
+  const ashGeo = new THREE.BufferGeometry();
+  ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
+  const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({
+    color: '#9aa39c', size: 0.045, transparent: true, opacity: 0.55, depthWrite: false,
+  }));
+  group.add(ash);
   return (t) => {
     update(t);
+    fogTex.offset.set(t * 0.008, t * 0.005);
+    ash.position.y = -((t * 0.05) % 0.9);
+    ash.rotation.y = -t * 0.01;
     dust.position.y = Math.sin(t * 0.24) * 0.16;
     dust.position.x = Math.sin(t * 0.16) * 0.22;
     dust.rotation.y = t * 0.012;
