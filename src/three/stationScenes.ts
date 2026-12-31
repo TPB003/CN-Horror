@@ -563,6 +563,22 @@ function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
 }
 
 // ---- 01 雨夜街口 -------------------------------------------------------
+
+/** Meshy 生成资产（CC BY 4.0）统一加载：按目标高度缩放落地 */
+function loadModel(g: THREE.Group, file: string, x: number, z: number, height: number, ry = 0) {
+  new GLTFLoader().load(`/assets/models/${file}.glb`, (gltf) => {
+    const model = gltf.scene;
+    const bbox = new THREE.Box3().setFromObject(model);
+    const size = bbox.getSize(new THREE.Vector3());
+    const scale = height / (size.y || 1);
+    model.scale.setScalar(scale);
+    model.position.set(x, -bbox.min.y * scale, z);
+    model.rotation.y = ry;
+    model.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(model);
+  }, undefined, () => { /* 失败保留程序化 */ });
+}
+
 function station01(g: THREE.Group): Update {
   backdrop(g, '#232a2c');
   // Stone alley walls converging into the dark.
@@ -707,6 +723,7 @@ function station03(g: THREE.Group): Update {
 // ---- 04 祖宅 -----------------------------------------------------------
 function station04(g: THREE.Group): Update {
   backdrop(g);
+  loadModel(g, 'wedding-dress', 1.6, -1.2, 1.7, -0.3);
   stoneHouse(g, 0, -3.1, 5.2, 3.3, 1.6, 0, true);
   sign(g, '沈宅', 0.55, 1.3, 2.15, 1.9, -2.22, { vertical: true });
   // Ancestral altar with candles and photo frames.
@@ -799,6 +816,8 @@ function station05(g: THREE.Group): Update {
 // ---- 06 纸扎铺 ---------------------------------------------------------
 function station06(g: THREE.Group): Update {
   backdrop(g);
+  loadModel(g, 'paper-horse', -2.1, -1.0, 1.35, 0.6);
+  loadModel(g, 'wuchang', 0, -3.4, 2.0, 0);
   stoneHouse(g, 0, -3.2, 5.6, 3.4, 1.6, 0, true);
   sign(g, '纸扎', 0.6, 1.5, -2.35, 2.0, -2.32, { vertical: true, bg: '#e6ddc6', fg: '#33302a' });
   sign(g, '寿衣花圈', 1.7, 0.45, 0.7, 2.85, -2.36);
@@ -833,7 +852,7 @@ function station06(g: THREE.Group): Update {
     g.add(model);
   }, undefined, () => { /* 加载失败保留程序化纸人 */ });
   // Paper figures waiting for names.
-  for (const [x, z, color] of [[1.75, 0.5, '#e8dfc8'], [2.25, -0.35, '#d8cdb2'], [1.3, -1.7, '#e8dfc8']] as const) {
+  for (const [x, z, color] of [[2.25, -0.35, '#d8cdb2'], [1.3, -1.7, '#e8dfc8']] as const) {
     figure(g, x, z, color, -0.5, 0.94);
     ball(g, 0.09, mat('#e8c8b8'), x, 1.52, z - 0.05);
   }
