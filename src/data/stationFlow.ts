@@ -115,3 +115,19 @@ export const STATION_VIDEO: Record<string, string> = {
   'station-11': '/assets/video/station-11.mp4',
   'station-12': '/assets/video/station-12.mp4',
 };
+
+/** 手机竖屏版入场视频（9:16）；缺失时回退横屏版。 */
+export const STATION_VIDEO_PORTRAIT: Record<string, string> = {
+  'station-01': '/assets/video/station-01-portrait.mp4',
+  'station-02': '/assets/video/station-02-portrait.mp4',
+  'station-03': '/assets/video/station-03-portrait.mp4',
+  'station-04': '/assets/video/station-04-portrait.mp4',
+  'station-05': '/assets/video/station-05-portrait.mp4',
+  'station-06': '/assets/video/station-06-portrait.mp4',
+  'station-07': '/assets/video/station-07-portrait.mp4',
+  'station-08': '/assets/video/station-08-portrait.mp4',
+  'station-09': '/assets/video/station-09-portrait.mp4',
+  'station-10': '/assets/video/station-10-portrait.mp4',
+  'station-11': '/assets/video/station-11-portrait.mp4',
+  'station-12': '/assets/video/station-12-portrait.mp4',
+};
