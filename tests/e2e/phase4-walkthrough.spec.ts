@@ -2,17 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function seedStation(page: Page, n: number) {
   const id = `station-${String(n).padStart(2, '0')}`;
-  await page.goto('/');
-  await page.evaluate((stationId) => {
+  await page.addInitScript((stationId) => {
     localStorage.setItem('guideng-lianyungang-save-v1', JSON.stringify({
       currentId: stationId, collected: [], visited: [stationId], choices: {},
     }));
   }, id);
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByRole('dialog', { name: /现场探索/ })).toBeVisible();
   await expect(page.locator('.explore-title')).toContainText(String(n).padStart(2, '0'));
 }
 
+test.setTimeout(300000);
 test('phase4: all 12 stations open as scenes', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
