@@ -44,7 +44,8 @@ const [activePuzzle, setActivePuzzle] = useState<string | null>(null);
 const [showInventory, setShowInventory] = useState(false);
 const [message, setMessage] = useState('');
 const [subtitleIndex, setSubtitleIndex] = useState(0);
-const [phase, setPhase] = useState<'intro' | 'explore' | 'outro'>('intro');
+const [phase, setPhase] = useState<'intro' | 'explore' | 'taboo' | 'outro'>('intro');
+const [tabooResult, setTabooResult] = useState('');
 const panelRef = useRef<HTMLDivElement>(null);
 const closeRef = useRef(props.onClose);
 const advancedRef = useRef(false);
@@ -66,7 +67,7 @@ setPhase(props.flow ? 'intro' : 'explore');
 
 // Cinematic subtitles advance on their own; tapping skips ahead.
 useEffect(() => {
-if (phase === 'explore' || !props.flow) return;
+if (phase === 'explore' || phase === 'taboo' || !props.flow) return;
 const lines = phase === 'intro' ? props.flow.intro : [props.flow.outro];
 if (subtitleIndex >= lines.length) {
 if (phase === 'intro') setPhase('explore');
@@ -241,7 +242,7 @@ onOpenCodex={props.onOpenCodex}
 <video className="flow-video" src={(window.innerHeight > window.innerWidth && STATION_VIDEO_PORTRAIT[stationId]) || STATION_VIDEO[stationId]} autoPlay playsInline
 onEnded={() => setPhase('explore')} aria-hidden="true" />
 )}
-{props.flow && phase !== 'explore' && (
+{props.flow && (phase === 'intro' || phase === 'outro') && (
 <button type="button" className="flow-subtitle" aria-live="polite"
 onClick={() => setSubtitleIndex((i) => i + 1)}>
 {(phase === 'intro' ? props.flow.intro : [props.flow.outro])[subtitleIndex] ?? ''}
@@ -267,12 +268,24 @@ return (
 <div className="flow-advance">
 <span className="flow-progress">已查 {Math.min(exploredCount, props.flow.requiredExplore)}/{props.flow.requiredExplore}</span>
 <button type="button" className="primary-button" disabled={!ready}
-onClick={() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }}>
-{ready ? '继续前行 →' : '再看看这里'}
+onClick={() => setPhase('taboo')}>
+{ready ? '继续前行 →' : exploredCount === props.flow.requiredExplore - 1 ? '还差一处…' : '再看看这里'}
 </button>
 </div>
 );
 })()}
+{props.flow && phase === 'taboo' && (
+<div className="taboo-event" role="dialog" aria-label="犯忌抉择">
+<p className="taboo-silence">（全静。有什么，在等你犯规矩。）</p>
+<p className="taboo-rule">{props.flow.rule}</p>
+{tabooResult ? <p className="taboo-result">{tabooResult}</p> : (
+<div className="taboo-choices">
+<button type="button" className="primary-button" onClick={() => { setTabooResult('你守住了规矩。黑暗退了一步。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1400); }}>守规矩</button>
+<button type="button" className="primary-button taboo-break" onClick={() => { setTabooResult('你犯了忌。灯火猛地一缩——差一点，它就过来了。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1800); }}>犯一次试试</button>
+</div>)}
+</div>
+)}
+
 </div>
 );
 }

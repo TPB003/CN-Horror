@@ -763,3 +763,11 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   background:rgba(10,13,13,.5); display:flex; align-items:flex-end; }
 .lantern-fill { width:100%; background:linear-gradient(#e8b25e,#a86227); transition:height .3s; }
 .explore-scene.juice-flash::after { background:radial-gradient(ellipse at center, transparent 30%, rgba(126,31,26,.75) 100%); }
+
+.taboo-event { position:absolute; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:18px; background:radial-gradient(ellipse at center, rgba(5,8,8,.55), rgba(5,8,8,.94)); text-align:center; padding:24px; }
+.taboo-silence { color:rgba(233,229,219,.6); letter-spacing:.25em; font-size:13px; }
+.taboo-rule { color:#e9e5db; font-size:clamp(20px,5vw,30px); letter-spacing:.12em; font-family:KaiTi,STKaiti,serif; }
+.taboo-result { color:#c98a3e; letter-spacing:.15em; }
+.taboo-choices { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+.taboo-break { background:#7e1f1a !important; }
