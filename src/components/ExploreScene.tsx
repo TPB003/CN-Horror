@@ -317,8 +317,9 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         if (mag > 0.08) {
           const sp = 1.9 * 0.033 / Math.max(1, mag);
           const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
-          player.x += (mx * cos - mz * sin) * sp;
-          player.z += (-mx * sin - mz * cos) * sp;
+          // 前进 = 镜头朝向 (-sin yaw, -cos yaw)；右移 = (cos yaw, -sin yaw)
+          player.x += (mz * sin + mx * cos) * sp;
+          player.z += (mz * cos - mx * sin) * sp;
           player.x = Math.max(-19, Math.min(19, player.x));
           player.z = Math.max(-17, Math.min(19, player.z));
           // 碰撞：不能穿过场景里的物件（热点物件半径 0.5m 推开）
