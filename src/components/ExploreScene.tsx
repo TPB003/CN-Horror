@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, VignetteEffect, NoiseEffect } from 'postprocessing';
 import { ROUTE, streetLevel } from '../three/route';
 import { buildStationScene } from '../three/stationScenes';
 import type { HotspotDef, HotspotKind } from '../data/exploration';
@@ -75,6 +76,14 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
+    // 后期光影（学 Lynn 帖：别从零写光影，用 postprocessing）
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new EffectPass(camera,
+      new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.55 }),
+      new VignetteEffect({ darkness: 0.72, offset: 0.28 }),
+      new NoiseEffect({ premultiply: true }),
+    ));
 
     scene.add(new THREE.HemisphereLight('#8fa39b', '#14181a', 1.05));
     const moon = new THREE.DirectionalLight('#9fb4ac', 1.5);
@@ -260,6 +269,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
+      composer.setSize(width, height);
     });
     resize.observe(element);
 
@@ -362,7 +372,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
           }
         }
       });
-      renderer.render(scene, camera);
+      composer.render();
     };
     render(34);
 
