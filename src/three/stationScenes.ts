@@ -454,6 +454,7 @@ function stoneHouse(parent: THREE.Object3D, x: number, z: number, w: number, h: 
   return g;
 }
 let currentStation = 0;
+export const playerWorld = { x: 0, z: 0 }; // ExploreScene 每帧写入，掌柜视线跟随用
 function backdrop(parent: THREE.Object3D, _color = '#4a504c') {
   // 纯 3D 环境（不要 2.5D 绘画远景）：夜空穹顶、月亮、两侧石屋纵深、
   // 远处牌楼与山影，全部程序化建模，雾负责纵深衰减。
@@ -866,7 +867,30 @@ function station06(g: THREE.Group): Update {
     ball(g, 0.12, mat('#c8b8d8'), x, y + 0.42, -2.2);
   }
   const lamp = lantern(g, 0, 2.65, -1.5, '#e8e2d2', 1.15);
-  return (t) => { lamp.rotation.z = Math.sin(t * 0.8) * 0.06; };
+  // 掌柜视线跟随（五Agent协作）：眼窝局部微光透出黑眼珠，斗笠阴影下仍可见，不露正脸
+  const eyeGlow = new THREE.PointLight('#d8c9a0', 0.55, 1.1, 2);
+  eyeGlow.position.set(1.75, 1.48, 0.72); g.add(eyeGlow);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#0a0a0a', roughness: 0.25, emissive: '#1a0505', emissiveIntensity: 0.4 });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), eyeMat);
+  const eyeR = eyeL.clone();
+  eyeL.position.set(1.68, 1.47, 0.68); eyeR.position.set(1.82, 1.47, 0.68);
+  g.add(eyeL); g.add(eyeR);
+  let lastStep = 0;
+  return (t) => {
+    lamp.rotation.z = Math.sin(t * 0.8) * 0.06;
+    // 眼珠卡顿跟随：每0.2s阶梯更新，位移≤0.03m（纸质僵硬感）
+    if (t - lastStep > 0.2) {
+      lastStep = t;
+      const wp = new THREE.Vector3(); g.getWorldPosition(wp);
+      const dx = playerWorld.x - (wp.x + 1.75);
+      const dz = playerWorld.z - (wp.z + 0.5);
+      const dist = Math.hypot(dx, dz);
+      const look = dist < 4.5 ? Math.max(-0.03, Math.min(0.03, dx * 0.012)) : 0;
+      eyeL.position.x = 1.68 + look; eyeR.position.x = 1.82 + look;
+      eyeMat.emissiveIntensity = dist < 2.5 ? 1.6 : 0.4; // 靠近眼白泛红
+      eyeGlow.intensity = dist < 4.5 ? 0.9 : 0.4;
+    }
+  };
 }
 
 // ---- 07 客栈后廊 -------------------------------------------------------

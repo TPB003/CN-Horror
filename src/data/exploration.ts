@@ -316,6 +316,16 @@ export const STATION_HOTSPOTS: HotspotDef[] = [
     once: true,
   },
 
+  {
+    id: 's06-shopkeeper',
+    stationId: 'station-06',
+    kind: 'investigate',
+    label: '纸扎掌柜',
+    offset: [1.75, 1.1, 0.5],
+    description:
+      '掌柜站在柜台后，斗笠阴影压住眉眼，只看得见惨白下颌。你挪一步，他的眼珠就在眼窝微光里卡顿地跟一步。残缺的话一句句漏出来：「引路灯，油只够三站。」「它照你去，不照你回。」「第七盏，提在你手里。」话音落处，有纸张燃烧的细响。（游戏虚构）',
+  },
+
   // ---- station-07 客栈后廊 ----
   {
     id: 's07-sleeve',

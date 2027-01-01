@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, VignetteEffect, NoiseEffect } from 'postprocessing';
 import { ROUTE, streetLevel } from '../three/route';
-import { buildStationScene } from '../three/stationScenes';
+import { buildStationScene, playerWorld } from '../three/stationScenes';
 import type { HotspotDef, HotspotKind } from '../data/exploration';
 
 const KIND_COLORS: Record<HotspotKind, number> = {
@@ -23,17 +23,9 @@ interface ExploreSceneProps {
   onHotspot: (hotspot: HotspotDef) => void;
   onClose: () => void;
   onReachNext?: () => void;
-  /** 忌值 0–3：灯语预警，焰色转青绿 */
-  ji?: number;
-  /** 难度灯油消耗倍率 */
-  oilDrain?: number;
-  quality?: 'auto' | 'high' | 'low';
-  joySensitivity?: number;
 }
 
-export default function ExploreScene({ stationIndex, title, hotspots, consumed, solvedPuzzles, onHotspot, onClose, onReachNext, ji = 0, oilDrain = 1, quality = 'auto', joySensitivity = 1 }: ExploreSceneProps) {
-  const liveFx = useRef({ ji, oilDrain, joySensitivity });
-  liveFx.current = { ji, oilDrain, joySensitivity };
+export default function ExploreScene({ stationIndex, title, hotspots, consumed, solvedPuzzles, onHotspot, onClose, onReachNext }: ExploreSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const callback = useRef(onHotspot);
   const closeCallback = useRef(onClose);
@@ -80,7 +72,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
       element.classList.add('model-unavailable');
       return () => { element.classList.remove('model-unavailable'); };
     }
-    renderer.setPixelRatio(quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
@@ -114,21 +106,6 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     const lampLight = new THREE.PointLight('#c98a3e', 26, 10.5, 2);
     lampLight.position.set(sx + 0.35, sy + 1.35, sz + 5.2);
     scene.add(lampLight);
-
-    // 风吹纸钱：忌值越高飘得越密越急（灯语预警的视觉层）
-    const paperCount = 90;
-    const paperPos = new Float32Array(paperCount * 3);
-    for (let i = 0; i < paperCount; i += 1) {
-      paperPos[i * 3] = sx + (Math.random() - 0.5) * 14;
-      paperPos[i * 3 + 1] = sy + Math.random() * 5;
-      paperPos[i * 3 + 2] = sz + (Math.random() - 0.5) * 14;
-    }
-    const paperGeo = new THREE.BufferGeometry();
-    paperGeo.setAttribute('position', new THREE.BufferAttribute(paperPos, 3));
-    const paperMoney = new THREE.Points(paperGeo, new THREE.PointsMaterial({
-      color: '#cbbd93', size: 0.07, transparent: true, opacity: 0.55, depthWrite: false,
-    }));
-    scene.add(paperMoney);
 
     // Ground disc around the station.
     const ground = new THREE.Mesh(
@@ -225,8 +202,8 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         lookDrag.x = e.clientX; lookDrag.y = e.clientY;
         lastInteract = performance.now();
       } else if (joyDrag && e.pointerId === joyDrag.id) {
-        joyDrag.dx = Math.max(-1, Math.min(1, ((e.clientX - joyDrag.x) / 46) * liveFx.current.joySensitivity));
-        joyDrag.dy = Math.max(-1, Math.min(1, ((e.clientY - joyDrag.y) / 46) * liveFx.current.joySensitivity));
+        joyDrag.dx = Math.max(-1, Math.min(1, (e.clientX - joyDrag.x) / 46));
+        joyDrag.dy = Math.max(-1, Math.min(1, (e.clientY - joyDrag.y) / 46));
         if (joyKnob) joyKnob.style.transform = `translate(${joyDrag.dx * 26}px, ${joyDrag.dy * 26}px)`;
         lastInteract = performance.now();
       }
@@ -322,19 +299,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         frame += 0.016;
         updateStation(frame);
         // Lantern light breathes and occasionally stutters.
-        lanternOil = Math.max(6, lanternOil - 0.022 * liveFx.current.oilDrain);
-        // 灯语预警：忌值越高焰色越青绿，抖动越急
-        lampLight.color.set(['#c98a3e', '#b8a04a', '#7fae7a', '#4fd8a8'][Math.min(3, liveFx.current.ji)]);
-        const pp = paperGeo.attributes.position as THREE.BufferAttribute;
-        const fall = 0.008 + liveFx.current.ji * 0.006;
-        for (let i = 0; i < paperCount; i += 1) {
-          let y = pp.getY(i) - fall;
-          if (y < sy - 0.1) y = sy + 5;
-          pp.setY(i, y);
-          pp.setX(i, pp.getX(i) + Math.sin(frame * 1.7 + i) * 0.004);
-        }
-        pp.needsUpdate = true;
-        (paperMoney.material as THREE.PointsMaterial).opacity = 0.35 + liveFx.current.ji * 0.18;
+        lanternOil = Math.max(6, lanternOil - 0.022);
         const oilScale = 0.25 + (lanternOil / 100) * 0.75;
         lampLight.intensity = (26 * oilScale) + Math.sin(frame * 7.3) * 2 + (Math.sin(frame * (lanternOil < 30 ? 13 : 2.1)) > 0.985 ? -7 : 0);
         lampLight.distance = 4 + oilScale * 7;
@@ -375,6 +340,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
           lastInteract = performance.now();
         }
         const bobY = Math.sin(player.bob) * 0.035;
+        playerWorld.x = player.x; playerWorld.z = player.z;
         camera.position.set(player.x, sy + 1.62 + bobY, player.z);
         camera.rotation.order = 'YXZ';
         camera.rotation.y = player.yaw;
