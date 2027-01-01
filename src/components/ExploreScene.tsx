@@ -22,22 +22,25 @@ interface ExploreSceneProps {
   solvedPuzzles: Set<string>;
   onHotspot: (hotspot: HotspotDef) => void;
   onClose: () => void;
+  onReachNext?: () => void;
 }
 
-export default function ExploreScene({ stationIndex, title, hotspots, consumed, solvedPuzzles, onHotspot, onClose }: ExploreSceneProps) {
+export default function ExploreScene({ stationIndex, title, hotspots, consumed, solvedPuzzles, onHotspot, onClose, onReachNext }: ExploreSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const callback = useRef(onHotspot);
   const closeCallback = useRef(onClose);
   const hotspotButtons = useRef<Array<HTMLButtonElement | null>>([]);
   callback.current = onHotspot;
   closeCallback.current = onClose;
+  const reachCallback = useRef(onReachNext); reachCallback.current = onReachNext;
   // Keep latest hotspot/consumed state for the 3D loop without re-creating the scene.
   const live = useRef({ hotspots, consumed, solvedPuzzles });
   live.current = { hotspots, consumed, solvedPuzzles };
 
   const stationPoint = useMemo(() => {
-    const [x, z] = ROUTE[Math.max(0, Math.min(ROUTE.length - 1, stationIndex))];
-    return { x, z, y: streetLevel(x, z) };
+    const [rx, rz] = ROUTE[Math.max(0, Math.min(ROUTE.length - 1, stationIndex))];
+    const x = rx * 2.4; const z = rz * 2.4;
+    return { x, z, y: streetLevel(rx, rz) };
   }, [stationIndex]);
 
   const focusHotspot = (index: number) => {
@@ -106,7 +109,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
 
     // Ground disc around the station.
     const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(14, 40),
+      new THREE.CircleGeometry(46, 40),
       new THREE.MeshStandardMaterial({ color: '#191e1e', roughness: 1 }),
     );
     ground.rotation.x = -Math.PI / 2;
@@ -117,7 +120,12 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
     // Modeled set for this station (see src/three/stationScenes.ts):
     // each of the twelve stations has its own built space instead of
     // the old shared grey-house silhouettes.
-    const updateStation = buildStationScene(scene, stationIndex, sx, sy, sz);
+    // 连通老街：12 站全部建在同一条街上，沿路线排布，走过去就到下一站
+    const updates = ROUTE.map(([rx, rz], i) =>
+      Math.abs(i - stationIndex) <= 2
+        ? buildStationScene(scene, i, rx * 2.4, streetLevel(rx, rz), rz * 2.4)
+        : () => {});
+    const updateStation = (t: number) => updates.forEach((u) => u(t));
 
     // Hotspot markers.
     type Marker = { mesh: THREE.Mesh; ring: THREE.Mesh; def: HotspotDef };
@@ -311,8 +319,8 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
           const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
           player.x += (mx * cos - mz * sin) * sp;
           player.z += (-mx * sin - mz * cos) * sp;
-          player.x = Math.max(sx - 3.4, Math.min(sx + 3.4, player.x));
-          player.z = Math.max(sz - 3.4, Math.min(sz + 6.4, player.z));
+          player.x = Math.max(-19, Math.min(19, player.x));
+          player.z = Math.max(-17, Math.min(19, player.z));
           // 碰撞：不能穿过场景里的物件（热点物件半径 0.5m 推开）
           for (const m of markers) {
             const dx = player.x - m.mesh.position.x;
@@ -324,6 +332,10 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
             }
           }
           player.bob += 0.24;
+          if (stationIndex < ROUTE.length - 1) {
+            const [nx, nz] = ROUTE[stationIndex + 1];
+            if (Math.hypot(player.x - nx * 2.4, player.z - nz * 2.4) < 2.6) reachCallback.current?.();
+          }
           lastInteract = performance.now();
         }
         const bobY = Math.sin(player.bob) * 0.035;

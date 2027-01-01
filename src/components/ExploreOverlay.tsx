@@ -170,6 +170,11 @@ consumed={consumedHotspots}
 solvedPuzzles={solvedPuzzles}
 onHotspot={handleHotspot}
 onClose={props.onClose}
+onReachNext={() => {
+const exploredCount = hotspots.filter((h) => props.exploredHotspots?.has(h.id)).length;
+const pickupLeft = hotspots.some((h) => h.kind === 'pickup' && !consumedHotspots.has(h.id));
+if (phase === 'explore' && props.flow && exploredCount >= props.flow.requiredExplore && !pickupLeft && !props.isFinale) setPhase('taboo');
+}}
 />
 
 {activeHotspot &&!activePuzzle && (
@@ -272,7 +277,7 @@ return (
 <span className="flow-progress">已查 {Math.min(exploredCount, props.flow.requiredExplore)}/{props.flow.requiredExplore}</span>
 <button type="button" className="primary-button" disabled={!ready}
 onClick={() => setPhase('taboo')}>
-{ready ? '继续前行 →' : pickupLeft && exploredCount >= props.flow.requiredExplore ? '有东西没拿…' : exploredCount === props.flow.requiredExplore - 1 ? '还差一处…' : '再看看这里'}
+{ready ? '沿街往前走 →'  : pickupLeft && exploredCount >= props.flow.requiredExplore ? '有东西没拿…' : exploredCount === props.flow.requiredExplore - 1 ? '还差一处…' : '再看看这里'}
 </button>
 </div>
 );
