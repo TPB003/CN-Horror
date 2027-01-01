@@ -9,6 +9,12 @@ import { itemDef } from './data/exploration';
 import { ENDING_FLOW, STATION_FLOW } from './data/stationFlow';
 import { InkChars, InkFade, InkTitle, screenVariants } from './components/InkReveal';
 import type { SavedState, StoryData } from './types';
+import { AchievementsPanel, CodexPanel, SettingsPanel } from './components/MetaPanels';
+import {
+  DIFFICULTY, JI_WORD, loadMeta, saveMeta, unlockAchievement, unlockCodexForStation,
+  type MetaState,
+} from './game/progress';
+import { FOLKLORE_CODEX } from './data/folkloreCodex';
 
 // Atmosphere layer is decorative and off the reading path; split it out of the
 // initial bundle and let it fade in whenever the engine is ready.
@@ -47,11 +53,26 @@ function App() {
   const [divined, setDivined] = useState(false);
   const [started, setStarted] = useState(loadSave()?.currentId !== undefined && loadSave()?.currentId !== 'intro');
   const [explored, setExplored] = useState<string[]>(loadSave()?.explored ?? []);
-  const [dialog, setDialog] = useState<'map' | 'journal' | 'sources' | 'settings' | null>(null);
+  const [dialog, setDialog] = useState<'map' | 'journal' | 'sources' | 'settings' | 'codex' | 'achievements' | null>(null);
+  const [meta, setMeta] = useState<MetaState>(() => loadMeta());
+  const [achievementToast, setAchievementToast] = useState('');
   const [pendingSkipId, setPendingSkipId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [soundOn, setSoundOn] = useState(false);
   const [volume, setVolume] = useState(0.55);
+  useEffect(() => { saveMeta(meta); }, [meta]);
+  const award = useCallback((id: string) => {
+    setMeta((old) => {
+      const { meta: next, unlocked } = unlockAchievement(old, id);
+      if (unlocked) setAchievementToast(`🏮 成就达成：${unlocked.name}`);
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (!achievementToast) return;
+    const timer = window.setTimeout(() => setAchievementToast(''), 4200);
+    return () => window.clearTimeout(timer);
+  }, [achievementToast]);
   const runtime = useRef<StoryRuntime | undefined>(undefined);
   const sound = useRef(new Soundscape());
   const dialogPanel = useRef<HTMLElement>(null);
@@ -114,7 +135,18 @@ function App() {
     if (!chapter) return;
     setMessage('');
     sound.current.setScene(Math.max(0, pageIndex));
+    setMeta((old) => {
+      const { meta: next, gained } = unlockCodexForStation(old, pageIndex);
+      if (gained > 0) setAchievementToast(`异闻录 +${gained} 条（共 ${next.codexUnlocked.length}/${FOLKLORE_CODEX.length}）`);
+      return next;
+    });
   }, [chapter, pageIndex]);
+  useEffect(() => {
+    if (meta.codexUnlocked.length >= 10) award('codex-10');
+    if (meta.codexUnlocked.length >= FOLKLORE_CODEX.length) award('codex-all');
+    if (meta.ji >= 3) award('ji-3');
+    if (meta.keptStreak >= 3) award('keep-3');
+  }, [meta.codexUnlocked.length, meta.ji, meta.keptStreak, award]);
 
   useEffect(() => {
     if (!dialog) {
@@ -212,8 +244,9 @@ function App() {
         setSoundOn(sound.current.isEnabled);
       } catch { setMessage('浏览器没有开放声音；你仍可以继续阅读，声音提示也会显示在画面上。'); }
     }
+    award('first-lamp');
     goTo(story.chapters[0].id);
-  }, [story, soundOn, volume, goTo]);
+  }, [story, soundOn, volume, goTo, award]);
 
   const toggleSound = async () => {
     if (soundOn) {
@@ -250,6 +283,9 @@ function App() {
     const picked = story?.endings?.find((item) => item.id === id || item.knot === id)
       ?? story?.endings?.[0];
     if (!picked) return;
+    setMeta((old) => ({ ...old, cleared: true }));
+    award('clear-1');
+    if (meta.difficulty === 'nightmare') award('nightmare-clear');
     setEndingId(picked.id);
     setCurrentId(picked.id);
     setDialog(null);
@@ -272,9 +308,21 @@ function App() {
     setConsumedHotspots([]);
     setExploredHotspots([]);
     setDivined(false);
+    setMeta((old) => ({ ...old, ji: 0, keptStreak: 0, ngPlus: false }));
     setExploreOpen(false);
     setEndingId(undefined);
     setDialog(null);
+  };
+
+  const startNgPlus = () => {
+    if (!story?.chapters.length) return;
+    localStorage.removeItem(SAVE_KEY);
+    setVisited([]); setClues([]); setChoiceMemory({}); setSolvedPuzzles([]);
+    setExplored([]); setInventory([]); setConsumedHotspots([]); setExploredHotspots([]);
+    setDivined(false); setEndingId(undefined);
+    setMeta((old) => ({ ...old, ngPlus: true, ji: Math.max(1, old.ji), keptStreak: 0 }));
+    award('ngplus');
+    goTo(story.chapters[0].id);
   };
 
   // ---- Phase 3: exploration + inventory + puzzles ----
@@ -377,10 +425,13 @@ function App() {
           <button className="icon-button journal-button" type="button" onClick={() => setDialog('journal')} aria-label={`打开线索手记，已有 ${clues.length} 条`}>
             <span className="book-icon">▤</span><span className="sound-label">手记 <b>{String(clues.length).padStart(2, '0')}</b></span>
           </button>
+          <button className="icon-button" type="button" onClick={() => setDialog('codex')} aria-label={`打开民俗异闻录，已解锁 ${meta.codexUnlocked.length} 条`}>异闻 <b>{meta.codexUnlocked.length}</b></button>
+          <button className="icon-button" type="button" onClick={() => setDialog('achievements')} aria-label="打开成就">成就 <b>{meta.achievements.length}</b></button>
           <button className="icon-button map-button" type="button" onClick={() => setDialog('map')} aria-label="打开街区模型与路线">街区 <span>⌖</span></button>
         </div>
       </header>
 
+      {achievementToast && <div className="achievement-toast" role="status">{achievementToast}</div>}
       <motion.div key={intro ? 'intro' : ending ? `ending-${ending.id}` : chapter?.id ?? 'none'} className="transition-veil" aria-hidden="true" initial={{ opacity: 0.8 }} animate={{ opacity: 0 }} transition={{ duration: 1.6, ease: 'easeOut' }} />
       <AnimatePresence mode="wait">
       {intro ? (
@@ -393,11 +444,12 @@ function App() {
             <div className="intro-meta"><span>单人场景体验</span><i />12 个副本 · 一夜走完<i /><span>建议戴耳机</span></div>
             {story.chapters[0]?.introQuote && <p className="letter-quote">{story.chapters[0].introQuote}</p>}
             <div className="intro-actions">
-              <button className="primary-button" type="button" onClick={() => void startJourney()}><span className="button-lamp" />举灯入巷 <span className="button-arrow">↗</span></button>
+              <button className="primary-button" type="button" onClick={() => void startJourney()}><span className="button-lamp" />{visited.length > 0 ? '继续夜行' : '举灯入巷'} <span className="button-arrow">↗</span></button>
+              {meta.cleared && <button className="quiet-button" type="button" onClick={startNgPlus}>二周目 · 阴街（忌值继承）<span>↺</span></button>}
               <button className="quiet-button" type="button" onClick={() => setDialog('map')}>先看街区模型 <span>⌁</span></button>
               <a className="quiet-button" href="/kaopeng.html" style={{ textDecoration: 'none' }}>番外副本 · 考棚教室 <span>✎</span></a>
             </div>
-            <div className="disclaimer">故事为虚构创作；现实地理与资料来源可随时查阅。</div>
+            <div className="disclaimer">故事为虚构创作；现实地理与资料来源可随时查阅。难度「{DIFFICULTY[meta.difficulty].label}」· 忌值 {meta.ji}（{JI_WORD[meta.ji]}）{meta.ngPlus ? ' · 二周目' : ''}，可在 ⚙ 设置里改。</div>
           </div>
           <div className="model-hint"><span>拖动旋转</span><i /><span>滚轮缩放模型</span></div>
           <div className="intro-index"><span>夜行档案</span><b>01</b><i>/</i><b>12</b></div>
@@ -413,7 +465,7 @@ function App() {
               ))}
             </p>
             {endingLine >= (ENDING_FLOW[ending.id]?.lines.length ?? 1) - 1 && (
-              <div className="ending-actions"><button className="primary-button" type="button" onClick={newGame}>重新走一遍 <span className="button-arrow">↺</span></button><button className="quiet-button" type="button" onClick={() => setDialog('journal')}>查看手记 <span>▤</span></button></div>
+              <div className="ending-actions"><button className="primary-button" type="button" onClick={startNgPlus}>二周目 · 阴街 <span className="button-arrow">↺</span></button><button className="quiet-button" type="button" onClick={newGame}>重新走一遍</button><button className="quiet-button" type="button" onClick={() => setDialog('journal')}>查看手记 <span>▤</span></button></div>
             )}
           </div>
         </motion.section>
@@ -435,14 +487,14 @@ function App() {
       </AnimatePresence>
 
       {dialog && <div className="overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null); }}>
-        <section ref={dialogPanel} className={`overlay-panel ${dialog === 'map' ? 'map-panel' : ''}`} role="dialog" aria-modal="true" aria-label={dialog === 'map' ? '连云老街街区模型' : dialog === 'journal' ? '线索手记' : dialog === 'sources' ? '史料来源与民俗志' : '声音设置'} tabIndex={-1}>
-          <header className="panel-header"><div><span className="panel-kicker">{dialog === 'map' ? '街区沙盘' : dialog === 'journal' ? '随身记录' : dialog === 'sources' ? '资料簿' : '声场设置'}</span><h2>{dialog === 'map' ? '沿石街往里走' : dialog === 'journal' ? '沈归的手记' : dialog === 'sources' ? '史料与民俗志' : '把声音留在巷里'}</h2></div><button type="button" className="close-button" onClick={() => setDialog(null)} aria-label="关闭">×</button></header>
+        <section ref={dialogPanel} className={`overlay-panel ${dialog === 'map' ? 'map-panel' : ''}`} role="dialog" aria-modal="true" aria-label={dialog === 'map' ? '连云老街街区模型' : dialog === 'journal' ? '线索手记' : dialog === 'sources' ? '史料来源与民俗志' : dialog === 'codex' ? '民俗异闻录' : dialog === 'achievements' ? '成就' : '设置'} tabIndex={-1}>
+          <header className="panel-header"><div><span className="panel-kicker">{dialog === 'map' ? '街区沙盘' : dialog === 'journal' ? '随身记录' : dialog === 'sources' ? '资料簿' : dialog === 'codex' ? '异闻录' : dialog === 'achievements' ? '灯下功名' : '设置'}</span><h2>{dialog === 'map' ? '沿石街往里走（章节回溯）' : dialog === 'journal' ? '沈归的手记' : dialog === 'sources' ? '史料与民俗志' : dialog === 'codex' ? '民俗异闻录' : dialog === 'achievements' ? '成就' : '把声音留在巷里'}</h2></div><button type="button" className="close-button" onClick={() => setDialog(null)} aria-label="关闭">×</button></header>
           {dialog === 'map' ? <>
             <p className="map-intro">拖动旋转、滚轮缩放。点亮的灯火可直接进入对应章节；地图为叙事路线模型，非实测测绘图。</p>
             <div className="map-canvas"><VillageCanvas selectedId={String(Math.max(1, pageIndex + 1)).padStart(2, '0')} chapterTitles={chapterLabels} onSelect={(id) => { const target = locations.find((item, index) => item.id.endsWith(id) || String(index + 1).padStart(2, '0') === id); if (target) guardedGoTo(target.id); }} /></div>
             <div className="map-legend"><span><i className="legend-gold" />当前所在</span><span><i className="legend-ash" />已到访</span><span><i className="legend-red" />异象线索</span></div>
             <div className="map-locations">{locations.map((item, index) => <button type="button" key={item.id} className={`${currentId === item.id ? 'selected' : ''} ${visited.includes(item.id) ? 'arrived' : ''}`} onClick={() => guardedGoTo(item.id)} aria-label={`第 ${String(index + 1).padStart(2, '0')} 站：${item.title.replace(/^\d+[｜|.、]\s*/, '')}`}><small>{String(index + 1).padStart(2, '0')}</small><span>{item.title.replace(/^\d+[｜|.、]\s*/, '')}</span><i>{visited.includes(item.id) ? '●' : '○'}</i></button>)}</div>
-          </> : dialog === 'journal' ? <JournalPanel chapters={locations} collected={collected} /> : dialog === 'sources' ? <SourcesDialog chapter={chapter} /> : <div className="settings-panel"><p>声音在你点击「举灯入巷」后才会播放。重要听声线索也会显示为文字提示。</p><button className="primary-button" type="button" onClick={() => void toggleSound()}>{soundOn ? '关闭环境声' : '开启环境声'}</button><label>环境音量 <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(event) => updateVolume(Number(event.target.value))} /><b>{Math.round(volume * 100)}%</b></label><button className="quiet-button" type="button" onClick={newGame}>清除存档并重新开始</button></div>}
+          </> : dialog === 'journal' ? <JournalPanel chapters={locations} collected={collected} /> : dialog === 'sources' ? <SourcesDialog chapter={chapter} /> : dialog === 'codex' ? <CodexPanel meta={meta} /> : dialog === 'achievements' ? <AchievementsPanel meta={meta} /> : <SettingsPanel meta={meta} volume={volume} soundOn={soundOn} onToggleSound={() => void toggleSound()} onVolume={updateVolume} onMeta={(patch) => setMeta((old) => ({ ...old, ...patch }))} onNewGame={newGame} />}
         </section>
       </div>}
       {exploreOpen && chapter && !ending && (
@@ -468,6 +520,20 @@ function App() {
           isFinale={pageIndex === locations.length - 1}
           endings={(story.endings ?? []).map((item) => ({ id: item.id, label: ENDING_FLOW[item.id]?.label ?? item.title }))}
           onChooseEnding={(id) => { setExploreOpen(false); chooseEnding(id); }}
+          ji={meta.ji}
+          onJiChange={(ji) => setMeta((old) => ({ ...old, ji }))}
+          onTabooOutcome={(outcome) => {
+            if (outcome === 'kept') setMeta((old) => ({ ...old, keptStreak: old.keptStreak + 1 }));
+            if (outcome === 'survived') { award('break-survive'); setMeta((old) => ({ ...old, keptStreak: 0 })); }
+            if (outcome === 'failed') setMeta((old) => ({ ...old, keptStreak: 0 }));
+          }}
+          oilDrain={DIFFICULTY[meta.difficulty].oilDrain}
+          qteTimeScale={DIFFICULTY[meta.difficulty].qteTimeScale}
+          qteTapDelta={DIFFICULTY[meta.difficulty].qteTapDelta}
+          quality={meta.settings.quality}
+          joySensitivity={meta.settings.joySensitivity}
+          subtitles={meta.settings.subtitles}
+          onCue={(cue) => sound.current.cue(cue)}
           onAdvance={() => {
             if (!explored.includes(chapter.id)) {
               setClues((old) => old.includes(chapter.clue.id) ? old : [...old, chapter.clue.id]);

@@ -4,7 +4,7 @@ type Layer = {
   filter: BiquadFilterNode;
 };
 
-type Cue = 'knock' | 'paper' | 'sting' | 'footstep' | 'whisper' | 'bell';
+type Cue = 'knock' | 'paper' | 'sting' | 'footstep' | 'whisper' | 'bell' | 'heartbeat';
 
 /** [gain, filter cutoff] targets for the three permanent noise layers. */
 type SceneAmbience = {
@@ -144,6 +144,9 @@ export class Soundscape {
         break;
       case 'bell':
         this.bell(now);
+        break;
+      case 'heartbeat':
+        this.heartbeat(now);
         break;
     }
   }
@@ -551,6 +554,24 @@ export class Soundscape {
     source.connect(filter).connect(envelope).connect(pan).connect(this.master!);
     source.start(at);
     source.stop(at + duration + 0.04);
+  }
+
+  /** 灯语预警心跳：忌值/油低时两记闷响 */
+  private heartbeat(at: number) {
+    const ctx = this.context!;
+    [0, 0.28].forEach((offset, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(58, at + offset);
+      osc.frequency.exponentialRampToValueAtTime(38, at + offset + 0.16);
+      gain.gain.setValueAtTime(0.0001, at + offset);
+      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.16 : 0.1, at + offset + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + offset + 0.2);
+      osc.connect(gain).connect(this.master!);
+      osc.start(at + offset);
+      osc.stop(at + offset + 0.24);
+    });
   }
 
   private sting(at: number) {

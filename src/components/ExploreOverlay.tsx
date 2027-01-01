@@ -29,6 +29,18 @@ onAdvance?: () => void;
 isFinale?: boolean;
 endings?: Array<{ id: string; label: string }>;
 onChooseEnding?: (endingId: string) => void;
+/** 跨站忌值（App 元进度持有） */
+ji?: number;
+onJiChange?: (ji: number) => void;
+/** 守规矩/犯忌活下来/犯忌失败 —— 成就与连守计数 */
+onTabooOutcome?: (outcome: 'kept' | 'survived' | 'failed') => void;
+oilDrain?: number;
+qteTimeScale?: number;
+qteTapDelta?: number;
+quality?: 'auto' | 'high' | 'low';
+joySensitivity?: number;
+subtitles?: boolean;
+onCue?: (cue: 'heartbeat' | 'whisper' | 'sting') => void;
 }
 
 const PUZZLE_TITLES: Record<string, string> = {
@@ -47,7 +59,8 @@ const [subtitleIndex, setSubtitleIndex] = useState(0);
 const [phase, setPhase] = useState<'intro' | 'explore' | 'taboo' | 'outro'>('intro');
 const [tabooResult, setTabooResult] = useState('');
 const [qte, setQte] = useState(0);
-const [ji, setJi] = useState(0); // 忌值：犯忌失败累积，追猎升级（DeepSeek 会审）
+const ji = props.ji ?? 0; // 忌值：跨站累积存元进度，焰色/心跳/追猎随之升级
+const setJi = (next: number) => props.onJiChange?.(Math.max(0, Math.min(3, next)));
 const panelRef = useRef<HTMLDivElement>(null);
 const closeRef = useRef(props.onClose);
 const advancedRef = useRef(false);
@@ -170,6 +183,10 @@ consumed={consumedHotspots}
 solvedPuzzles={solvedPuzzles}
 onHotspot={handleHotspot}
 onClose={props.onClose}
+ji={ji}
+oilDrain={props.oilDrain}
+quality={props.quality}
+joySensitivity={props.joySensitivity}
 onReachNext={() => {
 const exploredCount = hotspots.filter((h) => props.exploredHotspots?.has(h.id)).length;
 const pickupLeft = hotspots.some((h) => h.kind === 'pickup' && !consumedHotspots.has(h.id));
@@ -249,7 +266,7 @@ onOpenCodex={props.onOpenCodex}
 <video className="flow-video" src={(window.innerHeight > window.innerWidth && STATION_VIDEO_PORTRAIT[stationId]) || STATION_VIDEO[stationId]} autoPlay playsInline
 onEnded={() => setPhase('explore')} aria-hidden="true" />
 )}
-{props.flow && (phase === 'intro' || phase === 'outro') && (
+{props.flow && props.subtitles !== false && (phase === 'intro' || phase === 'outro') && (
 <button type="button" className="flow-subtitle" aria-live="polite"
 onClick={() => setSubtitleIndex((i) => i + 1)}>
 {(phase === 'intro' ? props.flow.intro : [props.flow.outro])[subtitleIndex] ?? ''}
@@ -286,10 +303,10 @@ onClick={() => setPhase('taboo')}>
 <div className="taboo-event" role="dialog" aria-label="犯忌抉择">
 <p className="taboo-silence">（全静。有什么，在等你犯规矩。{ji > 0 ? `忌值 ${ji}，它离你更近了。` : ''}）</p>
 <p className="taboo-rule">{props.flow.rule}</p>
-{tabooResult ? <><p className="taboo-result">{tabooResult}</p>{qte > 0 && <button type="button" className="qte-lamp" aria-label="捻灯芯" onClick={() => { const n = qte - 1; setQte(n); if (n === 0) { setTabooResult('灯火稳住了。它停在三步外，慢慢退回黑暗。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1500); } }}>🪔 {qte}</button>}</> : (
+{tabooResult ? <><p className="taboo-result">{tabooResult}</p>{qte > 0 && <button type="button" className="qte-lamp" aria-label="捻灯芯" onClick={() => { const n = qte - 1; setQte(n); if (n === 0) { props.onTabooOutcome?.('survived'); setTabooResult('灯火稳住了。它停在三步外，慢慢退回黑暗。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1500); } }}>🪔 {qte}</button>}</> : (
 <div className="taboo-choices">
-<button type="button" className="primary-button" onClick={() => { setTabooResult('你守住了规矩。黑暗退了一步。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1400); }}>守规矩</button>
-<button type="button" className="primary-button taboo-break" onClick={() => { setTabooResult(ji > 0 ? `它又来了——忌值 ${ji}，这次更快！连点灯火！` : '它过来了——快捻灯芯！连点灯火！'); setQte(3 + ji); setTimeout(() => { setQte((q) => { if (q > 0) { setJi((j) => Math.min(3, j + 1)); setTabooResult('灯灭了。忌值 +1，它记住了你的味道。被推回巷口，重新查。'); setTimeout(() => { setTabooResult(''); setPhase('explore'); }, 1600); } return 0; }); }, Math.max(1400, 2600 - ji * 400)); }}>犯一次试试</button>
+<button type="button" className="primary-button" onClick={() => { props.onTabooOutcome?.('kept'); setTabooResult('你守住了规矩。黑暗退了一步。'); setTimeout(() => { outroStationRef.current = stationId; setSubtitleIndex(0); setPhase('outro'); }, 1400); }}>守规矩</button>
+<button type="button" className="primary-button taboo-break" onClick={() => { setTabooResult(ji > 0 ? `它又来了——忌值 ${ji}，这次更快！连点灯火！` : '它过来了——快捻灯芯！连点灯火！'); props.onCue?.('heartbeat'); props.onCue?.('whisper'); setQte(Math.max(2, 3 + ji + (props.qteTapDelta ?? 0))); setTimeout(() => { setQte((q) => { if (q > 0) { props.onTabooOutcome?.('failed'); setJi(ji + 1); setTabooResult('灯灭了。忌值 +1，它记住了你的味道。被推回巷口，重新查。'); setTimeout(() => { setTabooResult(''); setPhase('explore'); }, 1600); } return 0; }); }, Math.max(1100, (2600 - ji * 400) * (props.qteTimeScale ?? 1))); }}>犯一次试试</button>
 </div>)}
 </div>
 )}
