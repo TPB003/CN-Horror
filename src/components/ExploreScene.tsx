@@ -297,6 +297,7 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
         lampLight.distance = 4 + oilScale * 7;
         const fill = element.querySelector<HTMLElement>('.lantern-fill');
         if (fill) fill.style.height = `${lanternOil}%`;
+        element.classList.toggle('oil-low', lanternOil < 30);
         // 行走：速度 1.9 m/s，活动范围巷内 x±3.4 / z -3.2..+6.2（相对站心）
         let mx = 0; let mz = 0;
         if (keys.has('w') || keys.has('arrowup')) mz -= 1;
@@ -312,6 +313,16 @@ export default function ExploreScene({ stationIndex, title, hotspots, consumed, 
           player.z += (-mx * sin - mz * cos) * sp;
           player.x = Math.max(sx - 3.4, Math.min(sx + 3.4, player.x));
           player.z = Math.max(sz - 3.4, Math.min(sz + 6.4, player.z));
+          // 碰撞：不能穿过场景里的物件（热点物件半径 0.5m 推开）
+          for (const m of markers) {
+            const dx = player.x - m.mesh.position.x;
+            const dz = player.z - m.mesh.position.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.001 && d < 0.5) {
+              player.x = m.mesh.position.x + (dx / d) * 0.5;
+              player.z = m.mesh.position.z + (dz / d) * 0.5;
+            }
+          }
           player.bob += 0.24;
           lastInteract = performance.now();
         }
